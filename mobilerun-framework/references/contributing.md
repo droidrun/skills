@@ -45,8 +45,9 @@ Example module `mobilerun/example/cli/group.py` (replace `example` with the actu
 ```python
 import click
 
-from mobilerun.cli.base.run import coro
-from mobilerun.cli.devices.base.options import DeviceTarget, device_command
+from mobilerun_core import AsyncDevice
+
+from mobilerun.cli.devices.base.device import device_command
 
 
 @click.group()
@@ -56,86 +57,27 @@ def example() -> None:
 
 @example.command()
 @device_command
-@coro
-async def snapshot(target: DeviceTarget) -> None:
+async def snapshot(device: AsyncDevice) -> None:
     """Capture a screen and print its byte count."""
-    async with target.open() as device:
-        if device is None:
-            raise click.UsageError("Device required")
-        image = await device.screenshot()
-        click.echo(len(image))
+    click.echo(len(await device.screenshot_bytes()))
 ```
 
-Add `example = "mobilerun.example.cli.group:example"` under `[project.entry-points."mobilerun.cli"]` in `pyproject.toml` and reinstall editable metadata before testing. Add package `__init__.py` files, a README, feature logic and tests. For CLI tests invoke the Click command with `CliRunner` and patch `DeviceTarget.open` to return an async context manager yielding a `MemoryDevice` fake; exercise selector arguments and errors. Do not patch `AndroidDevice`, which bypasses the selector. See `tests/unit/test_cli_async_prompts_regression.py` for the `DeviceTarget.open` test pattern.
+Add `example = "mobilerun.example.cli.group:example"` under `[project.entry-points."mobilerun.cli"]` in `pyproject.toml` and reinstall editable metadata before testing. Add package `__init__.py` files, a README, feature logic and tests. For CLI tests invoke the Click command with `CliRunner` and patch `mobilerun.cli.devices.base.device.open_client` to supply a core client fake. Have the fake's `connect()` return an `AsyncDevice` backed by `FakeDriver`. Exercise selector arguments, action failure and client cleanup. See `tests/unit/cli/test_device_commands.py` for examples.
 
-
-After adding that module, a root-dispatch test can use the real registry and a fake selector target. The context manager must close its fake even if the action raises. This example belongs in `tests/unit/test_example_cli.py`:
-
-```python
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-
-import pytest
-from click.testing import CliRunner
-
-from mobilerun.cli.app import cli
-from mobilerun.cli.devices.base.options import DeviceTarget
-from mobilerun.core.devices.base import Device
-from tests.support.devices import MemoryDevice
-
-
-class FakeDevice(MemoryDevice):
-    def __init__(self, fail: bool) -> None:
-        super().__init__()
-        self.fail = fail
-        self.closed = False
-
-    async def screenshot(self, hide_overlay: bool = True) -> bytes:
-        if self.fail:
-            raise RuntimeError("screenshot failed")
-        return b"fake-png"
-
-    async def close(self) -> None:
-        self.closed = True
-
-
-@pytest.mark.parametrize("fail", [False, True])
-def test_snapshot_root_dispatch(monkeypatch: pytest.MonkeyPatch, fail: bool) -> None:
-    fake = FakeDevice(fail)
-    selected: list[str | None] = []
-
-    @asynccontextmanager
-    async def open_fake(target: DeviceTarget) -> AsyncIterator[Device | None]:
-        selected.append(target.identifier)
-        try:
-            yield fake
-        finally:
-            await fake.close()
-
-    monkeypatch.setattr(DeviceTarget, "open", open_fake)
-    result = CliRunner().invoke(cli, ["example", "snapshot", "--device", "fake-id"])
-    assert selected == ["fake-id"]
-    assert fake.closed
-    if fail:
-        assert result.exit_code != 0
-    else:
-        assert result.exit_code == 0, result.output
-        assert result.output.strip() == str(len(b"fake-png"))
-```
 
 ## Legacy imports
 
 ### Selector and menu contracts
 
-`device_command(optional=False, base_url_name="base_url", cloud_only=False, allow_auto_setup=False)` injects one `DeviceTarget`: `identifier`, `kind`, `config: MobileConfig`, `tcp`, `base_url`, and `allow_auto_setup`. `target.open()` is an async context manager yielding a connected device, or `None` for an optional missing target; it closes the connection on exit. The decorator rejects incompatible type/transport options. `cloud_only` enforces a cloud ID; `allow_auto_setup` enables Portal setup only when config permits it. Keep setup off for read-only commands. See [CLI selection](cli.md#device-selection-and-replay).
+`@device_command` injects a connected `AsyncDevice` as `device`. Use `@cloud_command` for a borrowed `CloudDeviceHandle` when only cloud lifecycle operations are needed, or `@run_command` for an `AsyncMobilerun` client without selecting a device. The decorators run the coroutine and own the client lifetime. Keep setup explicit for read-only commands. See [CLI selection](cli.md#device-selection-and-replay).
 
 `mobilerun.cli.base.menu.MenuGroup` uses `PromptingCommand` as `command_class` and its own type as `group_class`. `parse_args` presents visible commands plus Back/Exit only on an interactive terminal with no arguments; non-interactive execution follows Click parsing. `menu_choices(ctx)` returns visible choices; `get_epilog(ctx)` and `format_epilog(ctx, formatter)` supply the help/menu epilog. `resolve_command` prepares commands and suggests close matches for typos. `main` handles menu-back navigation and renders errors; interruption exits 130 in standalone mode. Test both interactive and non-interactive paths without real devices.
 
 | Earlier import | Current import |
 | --- | --- |
-| `from droidrun import AndroidDevice` | `from mobilerun import AndroidDevice` |
-| `from droidrun.tools.ui.state import UIState` | `from mobilerun.core.state import UIState` |
+| `from droidrun import AndroidDevice` | `from mobilerun_core import AsyncMobilerun, AsyncDevice` |
+| `from droidrun.tools.ui.state import UIState` | `from mobilerun_core import Observation`; use `await device.observe()` |
 | `from droidrun.macro.replay import MacroPlayer` | `from mobilerun.macro import MacroPlayer` |
-| `from droidrun import DroidAgent` | `from mobilerun.agents import MobileAgent` (separate `mobilerun-agents` install) |
+| `from droidrun import DroidAgent` | `from mobilerun_agents import AgentOperator` (separate `mobilerun-agents` install) |
 
 Old `droidrun` and deprecated `mobilerun` import paths are unavailable. Update imports to the current paths above.

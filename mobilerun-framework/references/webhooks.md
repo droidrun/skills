@@ -45,7 +45,8 @@ Endpoint management works under `no_commerce`, but it is not a dry run: registra
 All `CloudWebhooks` methods are async. Register only when authorized to create an endpoint:
 
 ```python
-from mobilerun.core.webhooks import DEFAULT_WEBHOOK_EVENT, CloudWebhooks, WebhookEndpoint
+from mobilerun.core.webhooks import DEFAULT_WEBHOOK_EVENT, CloudWebhooks
+from mobilerun.models import WebhookEndpoint
 
 
 async def get_or_register_results(url: str, creation_key: str) -> WebhookEndpoint:

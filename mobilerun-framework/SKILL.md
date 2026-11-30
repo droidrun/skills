@@ -5,7 +5,7 @@ description: Use when writing Python against mobilerun, using its CLI, controlli
 
 # Mobilerun framework
 
-Mobilerun is a Python framework for mobile device control, deterministic macros, sandbox cloud functions and coding-agent integration. LLM execution is in the separate `mobilerun-agents` package. A device performs actions and exposes cached state snapshots; a state provider fetches observations. An operator executes instructions against the device. Independently owned credentials, numbers, mailboxes and proxies bind as extensions. Recording wrappers capture actions for guarded macro replay.
+Mobilerun layers deterministic macros, sandbox cloud functions and coding-agent integration over `mobilerun_core`. Core devices perform native actions and capture observations. An operator executes instructions against a passed-in device and receives extensions at construction. Action hooks capture recordings for macro replay. LLM execution is in the separate `mobilerun-agents` package.
 
 ## Architecture
 
@@ -22,25 +22,26 @@ Run within an async program. Local Android needs ADB and a connected phone or em
 ```python
 import asyncio
 
-from mobilerun import AndroidDevice, CloudDevice
+from mobilerun_core import AsyncMobilerun
 
 
-async def main() -> None:
-    async with AndroidDevice("emulator-5554") as phone:
-        await phone.tap(200, 400)
-        await phone.input_text("hello")
-        await phone.wait(1)
-        print((await phone.state.refresh()).formatted_text)
+async def main(cloud_device_id: str) -> None:
+    async with AsyncMobilerun() as run:
+        serial = await run.local.select_android()
+        async with await run.connect(serial) as phone:
+            await phone.tap(200, 400)
+            await phone.type("hello")
+            await phone.wait(1)
+            print(len((await phone.observe()).elements or ()))
 
-    async with CloudDevice(device_id="existing-device-id") as phone:
-        await phone.tap(200, 400)
-        print(len(await phone.screenshot()))
+        async with await run.connect(cloud_device_id, backend="cloud") as phone:
+            print(len(await phone.screenshot_bytes()))
 
 
-asyncio.run(main())
+asyncio.run(main("YOUR_EXISTING_CLOUD_DEVICE_ID"))
 ```
 
-Context exit closes the handle. Existing cloud IDs are not automatically terminated; omitting an ID creates a phone and can incur charges. See the references below.
+Context exit closes the handle without terminating borrowed phones. To provision a phone, use the separate `create_cloud` call with an existing Connect proxy and an approval gate; provisioning can incur charges.
 
 ## CLI quick reference
 
@@ -61,18 +62,18 @@ Cloud resources and tasks can cost money; agent execution can consume LLM tokens
 
 ## Key concepts
 
-- `Device` is the common interface. `supported_operations` and `supported_buttons` describe backend support. An exposed method may still raise `DeviceOperationNotSupported`.
-- Use `await device.wait(seconds)`, not `asyncio.sleep()`, in device flows. `RecordingDevice` records waits; macro replay preserves them.
-- `RecordingDevice` captures actions; `MacroPlayer` replays them with state guards. `MacroOperator` offers strict replay. Agent fallback belongs to the optional add-on.
+- `AsyncDevice` is the common async interface. Check `device.supports(verb)` for backend support and handle core `UnsupportedOperation`.
+- Use `await device.wait(seconds)`, not `asyncio.sleep()`, in device flows. `ActionRecording` captures waits; macro replay preserves them.
+- `ActionRecording` and `ScreenRecording` capture actions on the original device. `MacroPlayer` replays them with state guards; `MacroOperator` offers strict replay. Agent fallback belongs to the optional add-on.
 - Resource billing defaults to `paid`; `MOBILERUN_BILLING` sets the default and explicit `billing=` overrides it. `no_commerce` blocks purchases; it is not a general read-only guarantee. Cloud client calls require an explicit billing mode.
-- Cloud tasks use vault references via `CloudCredentials`, never local secret values. Bind providers from the resource side with `await provider.bind(device)`.
+- Cloud tasks use vault references via `CloudCredentials`, never local secret values. To type a secret on a device, pass `device=` to the provider and call `type_secret(name, package=..., field=...)`.
 - Put configurable constants and environment-backed tunables in the relevant `settings.py`; keep settings declarative.
 
 ## Common mistakes
 
 - Assuming every device supports every action. Check capabilities and handle unsupported operations.
 - Assuming an existing cloud device is owned by your context. Close the handle; do not terminate a borrowed resource.
-- Calling `asyncio.sleep()` during a recording, or reading snapshot fields directly from the state controller. Use `device.wait()` and `await device.state.refresh()`.
+- Calling `asyncio.sleep()` during a recording. Use `device.wait()` for waits and `await device.observe()` for state.
 - Passing local credentials to cloud tasks, or assuming `no_commerce` protects against all destructive operations.
 - Assuming `@cloud` deploys on import. Ordinary calls run locally; deploy, fire and enable can incur charges even without a phone.
 - Passing a URL to `@cloud` or omitting the name. Use `@cloud("name", webhook="ENDPOINT_ID")` with the registered endpoint UUID.
@@ -80,13 +81,13 @@ Cloud resources and tasks can cost money; agent execution can consume LLM tokens
 
 ## Contracts agents get wrong
 
-- [State](references/python-api.md#inspect-state): elements are nested dictionaries; filters are objects; coordinates are a pair.
-- [Device operations](references/device-operations.md): methods do not guarantee backend support; check `supported_operations`. Swipe duration is milliseconds; drag duration is seconds.
-- [Resources](references/resources-and-billing.md): binding borrows by default; `close_on_device_close=True` changes cleanup ownership.
-- [Credentials](references/credentials.md): providers are not awaitable; close them in `finally`. `type_field` returns `None`, never the value. Cloud tasks reject local providers and send references for all package-bound vault credentials.
+- [State](references/python-api.md#inspect-state): `Observation.elements` contains typed `Element` values. Use `ScreenProvider` for indexed prompt text.
+- [Device operations](references/device-operations.md): check `device.supports(verb)`. Swipe and drag durations use `ms=`.
+- [Resources](references/resources-and-billing.md): close resources you own. An operator borrows its extensions and device; it does not close them.
+- [Credentials](references/credentials.md): providers are not awaitable; close them in `finally`. `type_secret` returns `None`, never the value. Cloud tasks reject local providers and send vault references.
 - [Mailbox](references/resources-and-billing.md#cloud-task-with-mailbox-otp): initialize it and keep it unbound during cloud tasks.
 - [Macros](references/operators-and-macros.md#record-and-replay-a-macro): capture guards and reset the initial screen before replay.
-- [Device CLI](references/contributing.md#device-aware-cli-skeleton): use `DeviceTarget` and its selector, not direct Android construction.
+- [Device CLI](references/contributing.md#device-aware-cli-skeleton): use `@device_command` to inject an `AsyncDevice`, not direct Android construction.
 - [Billing](references/resources-and-billing.md#billing-decisions): cloud tasks require at least `included`; SMS sending may cost money even in `no_commerce`.
 - [Checkout](references/payments.md): `PaymentRequired` can be resumed; closing an owned pending resource may release it.
 - [Cloud IDs](references/python-api.md#attach-to-an-existing-cloud-device-only): validate IDs before attachment.
@@ -99,7 +100,7 @@ Cloud resources and tasks can cost money; agent execution can consume LLM tokens
 - Run Ruff (including B905), mypy and Black on the change and its examples.
 - Check wrapper exit does not close a device before its last use.
 - Check resource ownership and cleanup, including failure paths.
-- Validate cloud IDs before constructing `CloudDevice`; count all recorded actions, including waits, when attaching guards.
+- Validate cloud IDs before connecting; count all recorded actions, including waits, when attaching guards.
 - Use `await device.wait(...)` in recorded device flows, not `asyncio.sleep(...)`.
 
 ## References

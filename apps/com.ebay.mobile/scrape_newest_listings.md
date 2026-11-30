@@ -39,15 +39,18 @@ You need the latest listings/insertions for a term (price + title) from eBay on 
 
 ## Scraping the results (core)
 Search cards expose stable resource-ids: title `…:id/textview_header_0`, price
-`…:id/textview_primary_0` (shipping is `textview_primary_1` — ignore). Walk `ui().nodes` in order,
+`…:id/textview_primary_0` (shipping is `textview_primary_1` — ignore). Walk the core `Observation.elements` in order,
 pairing each header with the next price; dedupe by title preserving order:
 
 ```python
-def extract(tree):
+from mobilerun_core import Observation
+
+
+def extract(observation: Observation):
     pairs, cur = [], None
-    for n in tree.nodes:
-        rid = (n.get("resourceId") or n.get("resource_id") or n.get("accessibilityIdentifier") or "")
-        txt = n.get("text") or n.get("contentDescription") or n.get("content_description")
+    for n in observation.elements or ():
+        rid = n.resource_id or ""
+        txt = n.text or n.content_description
         if rid.endswith("textview_header_0") and txt:
             cur = txt
         elif rid.endswith("textview_primary_0") and txt and cur:

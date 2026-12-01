@@ -16,6 +16,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Test skill contracts
+        run: python3 -B -m unittest discover -s tests -v
+
       - name: Package skills
         run: |
           for dir in */; do

@@ -75,7 +75,7 @@ npx skills add droidrun/skills --skill mobilerun-assistant-mcp
 2. Add a `SKILL.md` with YAML frontmatter (`name` and `description` required)
 3. Add any reference files the skill needs
 
-The packaging workflow builds a `.skill` file for each skill directory at the root or directly under `mcp/skills/`.
+The packaging workflow builds a `.skill` file for each top-level skill directory, not for skills under `mcp/skills/`.
 
 ## Public MCP skills
 
@@ -83,7 +83,7 @@ The Mobilerun MCP server serves the skills in `mcp/skills/` via SEP-2640 Skills 
 
 Add a skill folder to `mcp/skills/` → the MCP serves it after the pin is bumped.
 
-Run the offline contract checks before changing these files. The archive test uses Bash and `zip`, just like the packaging workflow:
+Run the offline contract checks before changing these files:
 
 ```bash
 python3 -B -m unittest discover -s tests -v

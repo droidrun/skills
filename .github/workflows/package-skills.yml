@@ -21,24 +21,17 @@ jobs:
 
       - name: Package skills
         run: |
-          for dir in */ mcp/skills/*/; do
+          for dir in */; do
             if [ -f "${dir}SKILL.md" ]; then
               skill_name="${dir%/}"
-              skill_name="${skill_name##*/}"
-              if [[ "$dir" == mcp/skills/* && -f "${skill_name}/SKILL.md" ]]; then
-                echo "::error::Duplicate skill name: ${skill_name}"
-                exit 1
-              fi
-              archive="$PWD/${skill_name}.skill"
               echo "Packaging ${skill_name}..."
-              (
-                cd "$dir"
-                zip -r "$archive" . -x '.*'
-                # '.*' strips the ignore rules; keep them in the archive
-                if [ -f .gitignore ]; then
-                  zip -q "$archive" .gitignore
-                fi
-              )
+              cd "$skill_name"
+              zip -r "../${skill_name}.skill" . -x '.*'
+              # '.*' strips the ignore rules; keep them in the archive
+              if [ -f .gitignore ]; then
+                zip -q "../${skill_name}.skill" .gitignore
+              fi
+              cd ..
               echo "Created ${skill_name}.skill"
             fi
           done

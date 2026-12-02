@@ -1,12 +1,7 @@
 import re
-import shutil
-import subprocess
-import tempfile
-import textwrap
 import unittest
 from pathlib import Path
 from urllib.parse import urlsplit
-from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,31 +31,8 @@ class PublicMcpSkillsTest(unittest.TestCase):
         self.assertTrue(body.strip(), path)
         return fields, body
 
-    def test_portable_skill_packaging(self):
+    def test_portable_skill_metadata_and_notices(self):
         self.assertTrue(NATIVE, 'No skills discovered under mcp/skills/')
-        workflow = self.read(ROOT / '.github/workflows/package-skills.yml')
-        step = re.search(r'(?m)^      - name: Package skills\n        run: \|\n((?: {10}[^\n]*\n|\n)+)', workflow)
-        self.assertIsNotNone(step, 'Missing the workflow packaging script')
-        with tempfile.TemporaryDirectory() as directory:
-            scratch = Path(directory)
-            for skill in NATIVE:
-                shutil.copytree(skill, scratch / skill.relative_to(ROOT))
-            result = subprocess.run(
-                ['bash', '-e', '-c', textwrap.dedent(step[1])],
-                cwd=scratch, capture_output=True, text=True,
-            )
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertEqual({p.name for p in scratch.glob('*.skill')},
-                             {f'{skill.name}.skill' for skill in NATIVE})
-            for skill in NATIVE:
-                name = skill.name
-                with self.subTest(archive=name), ZipFile(scratch / f'{name}.skill') as archive:
-                    self.assertIsNone(archive.testzip())
-                    expected = {'SKILL.md', 'LICENSE'}
-                    if name == 'mobile-tasks':
-                        expected |= {f'references/{ref}.md' for ref in ('tasks', 'device-controls', 'features')}
-                    self.assertLessEqual(expected, set(archive.namelist()))
-
         for skill in NATIVE:
             with self.subTest(skill=skill.name):
                 fields, _ = self.frontmatter(skill / 'SKILL.md')

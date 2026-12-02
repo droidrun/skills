@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       skill:
-        description: 'Skill directory (e.g. "mobilerun-cloud" or "mcp/skills/onboarding")'
+        description: 'Skill name (top-level directory, e.g. "mobilerun")'
         required: true
         type: string
       tag_release:
@@ -23,15 +23,11 @@ jobs:
 
       - name: Validate SKILL.md
         run: |
-          if [[ ! "$SKILL" =~ ^(mcp/skills/)?[A-Za-z0-9._-]+$ || "${SKILL##*/}" == . || "${SKILL##*/}" == .. ]]; then
-            echo "::error::Expected a root skill directory or a direct child of mcp/skills/"
-            exit 1
-          fi
+          SKILL="${{ inputs.skill }}"
+          SKILL_FILE="${SKILL}/SKILL.md"
 
-          checkout=$(pwd -P)
-          SKILL_FILE="./${SKILL}/SKILL.md"
-          if [[ ! -f "$SKILL_FILE" || "$(realpath "./$SKILL")" != "$checkout/"* || "$(realpath "$SKILL_FILE")" != "$checkout/"* ]]; then
-            echo "::error::Expected ${SKILL_FILE} inside the checkout"
+          if [ ! -f "$SKILL_FILE" ]; then
+            echo "::error::SKILL.md not found at ${SKILL_FILE}"
             exit 1
           fi
 
@@ -54,27 +50,26 @@ jobs:
           fi
 
           echo "Validated ${SKILL_FILE} successfully."
-        env:
-          SKILL: ${{ inputs.skill }}
 
       - name: Tag release
         if: inputs.tag_release != ''
         run: |
+          TAG="${{ inputs.tag_release }}"
           echo "Creating tag: $TAG"
-          git tag -- "$TAG"
-          git push -- origin "refs/tags/$TAG"
+          git tag "$TAG"
+          git push origin "$TAG"
         env:
-          TAG: ${{ inputs.tag_release }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Summary
         run: |
+          SKILL="${{ inputs.skill }}"
           echo "## SkillsMP Publish Summary" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "**Skill:** \`$SKILL\`" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          if [ -n "$TAG" ]; then
-            echo "**Tag created:** \`$TAG\`" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "${{ inputs.tag_release }}" ]; then
+            echo "**Tag created:** \`${{ inputs.tag_release }}\`" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "_No tag created (validate-only run)._" >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -82,6 +77,3 @@ jobs:
           echo "> SkillsMP auto-indexes skills from public GitHub repos." >> "$GITHUB_STEP_SUMMARY"
           echo "> If skills don't appear on [skillsmp.com](https://skillsmp.com), verify the repo is public" >> "$GITHUB_STEP_SUMMARY"
           echo "> and SKILL.md files use valid frontmatter." >> "$GITHUB_STEP_SUMMARY"
-        env:
-          SKILL: ${{ inputs.skill }}
-          TAG: ${{ inputs.tag_release }}

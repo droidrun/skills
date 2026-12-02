@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       skill:
-        description: 'Skill name (top-level directory, e.g. "mobilerun")'
+        description: 'Skill directory (e.g. "mobilerun-cloud" or "mcp/skills/onboarding")'
         required: true
         type: string
       version:
@@ -32,26 +32,33 @@ jobs:
 
       - name: Validate skill
         run: |
-          SKILL="${{ inputs.skill }}"
-          if [ ! -f "${SKILL}/SKILL.md" ]; then
-            echo "::error::SKILL.md not found in ${SKILL}/"
+          if [[ ! "$SKILL" =~ ^(mcp/skills/)?[A-Za-z0-9._-]+$ || "${SKILL##*/}" == . || "${SKILL##*/}" == .. ]]; then
+            echo "::error::Expected a root skill directory or a direct child of mcp/skills/"
             exit 1
           fi
-          echo "Found ${SKILL}/SKILL.md"
+
+          checkout=$(pwd -P)
+          SKILL_FILE="./${SKILL}/SKILL.md"
+          if [[ ! -f "$SKILL_FILE" || "$(realpath "./$SKILL")" != "$checkout/"* || "$(realpath "$SKILL_FILE")" != "$checkout/"* ]]; then
+            echo "::error::Expected ${SKILL_FILE} inside the checkout"
+            exit 1
+          fi
+          echo "Found ${SKILL_FILE}"
+        env:
+          SKILL: ${{ inputs.skill }}
 
       - name: Publish to ClawHub
         run: |
-          SKILL="${{ inputs.skill }}"
-          VERSION="${{ inputs.version }}"
-          CHANGELOG="${{ inputs.changelog }}"
-
           npx clawhub@latest login --token "$CLAWHUB_TOKEN" --no-input
 
-          ARGS="--slug $SKILL --version $VERSION --no-input"
+          ARGS=(--slug "${SKILL##*/}" --version "$VERSION" --no-input)
           if [ -n "$CHANGELOG" ]; then
-            ARGS="$ARGS --changelog \"$CHANGELOG\""
+            ARGS+=(--changelog "$CHANGELOG")
           fi
 
-          eval npx clawhub@latest publish "$SKILL" $ARGS
+          npx clawhub@latest publish "./$SKILL" "${ARGS[@]}"
         env:
+          SKILL: ${{ inputs.skill }}
+          VERSION: ${{ inputs.version }}
+          CHANGELOG: ${{ inputs.changelog }}
           CLAWHUB_TOKEN: ${{ secrets.CLAWHUB_TOKEN }}

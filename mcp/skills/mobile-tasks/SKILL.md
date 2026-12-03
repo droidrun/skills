@@ -14,9 +14,9 @@ description: Use when a user wants to navigate a Mobilerun device, read its scre
 
 ## Guardrails
 
-Check that the operation and required arguments are exposed before any optional write, including `create_device`, device lifecycle changes, app installs and task messages. If a tool is absent, do not bypass the profile or use another interface to perform the restricted action.
+Check that the operation and required arguments are exposed before any optional write, including device lifecycle changes, app installs and task messages. If a tool is absent, do not bypass the profile or use another interface to perform the restricted action.
 
-Tasks use execution credits; devices use capacity or minutes. Respect the user's scope, spending limits and tool/profile restrictions. Never initiate purchases, bypass restrictions or expose secrets. Approval does not override included-only or no-commerce restrictions. Obtain approval before creating any new device unless the user already authorized its creation. Ask before plan changes, deleting data or apps (including reset or termination), sending messages or payments to third parties, or entering credentials. Also ask when essential information cannot reasonably be inferred or a task requires user input.
+Tasks use execution credits; devices use capacity or minutes. Respect the user's scope, spending limits and tool/profile restrictions. Task goals must never initiate purchases. Route every new cloud phone and account purchases through `account-and-billing`, even if the user already asked to create a phone. For other new devices, obtain approval unless the user already authorized creation. Never bypass restrictions or expose secrets. Approval does not override included-only or no-commerce restrictions. Ask before plan changes, deleting data or apps (including reset or termination), sending messages or payments to third parties, or entering credentials. Also ask when essential information cannot reasonably be inferred or a task requires user input.
 
 ## References
 

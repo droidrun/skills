@@ -1,6 +1,6 @@
 # Feature requirements
 
-Explain only the requested feature or actual limitation. Respect included-only and no-commerce tool/profile restrictions and user constraints: never initiate purchases or bypass restrictions. Approval does not override included-only or no-commerce restrictions. No prices, plan lists or upgrade prompts.
+Explain only the requested feature or actual limitation. Respect included-only and no-commerce tool/profile restrictions and user constraints: never initiate purchases from this guidance or bypass restrictions; route account purchases through `account-and-billing`. Approval does not override included-only or no-commerce restrictions. No prices, plan lists or upgrade prompts.
 
 | Feature | Relevant requirement |
 | --- | --- |

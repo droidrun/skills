@@ -7,6 +7,11 @@ A monorepo of Mobilerun agent skills and OpenClaw plugins.
 - [mobilerun-routines](./mobilerun-routines) — Build, verify, schedule, and repair routines, Serverless Functions, and sandboxes.
 - [onboarding](./mcp/skills/onboarding) — Verify a Mobilerun connection and get to the first authorized device.
 - [mobile-tasks](./mcp/skills/mobile-tasks) — Use a ready device, run and follow tasks, and check feature requirements.
+- [account-and-billing](./mcp/skills/account-and-billing) — Confirm the workspace, choose phone billing, and handle purchases and billing errors.
+- [device-fleet](./mcp/skills/device-fleet) — Pilot and run a fleet, verify proxy setup, and clean up resources.
+- [secure-credentials](./mcp/skills/secure-credentials) — Handle app credentials without exposing secrets in chat or task instructions.
+- [grounded-extraction](./mcp/skills/grounded-extraction) — Extract data from observed app content and report what could not be verified.
+- [ui-controls](./mcp/skills/ui-controls) — Use low-level device controls with fresh UI evidence.
 
 ### [mobilerun-cloud](./mobilerun-cloud)
 
@@ -79,9 +84,7 @@ The packaging workflow builds a `.skill` file for each top-level skill directory
 
 ## Public MCP skills
 
-The Mobilerun MCP server serves the skills in `mcp/skills/` via SEP-2640 Skills over MCP. Plugin bundles copy the skills, including their references and notices. Both use a pinned Git revision, not the mutable `latest` release.
-
-Add a skill folder to `mcp/skills/` → the MCP serves it after the pin is bumped.
+Plugin bundles copy skills, references and notices from a pinned Git revision.
 
 Run the offline contract checks before changing these files:
 
@@ -116,7 +119,12 @@ The `.skill` zip files are built automatically on every push to `master` and att
 ├── .github/workflows/           # auto-packaging + mobile-harness sync
 ├── mcp/skills/                  # public MCP skills copied into plugins
 │   ├── onboarding/
-│   └── mobile-tasks/
+│   ├── mobile-tasks/
+│   ├── account-and-billing/
+│   ├── device-fleet/
+│   ├── secure-credentials/
+│   ├── grounded-extraction/
+│   └── ui-controls/
 ├── mobilerun-cloud/
 │   ├── SKILL.md
 │   └── references/

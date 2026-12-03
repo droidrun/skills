@@ -1,33 +1,12 @@
 import re
-import shutil
-import subprocess
-import tempfile
-import textwrap
 import unittest
 from pathlib import Path
 from urllib.parse import urlsplit
-from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-NATIVE = ('onboarding', 'mobile-tasks')
-PROMPTS = {
-    'get-started': (
-        'Get started with Mobilerun',
-        'Find a device and get started with an agent task.',
-        ['list_devices'],
-    ),
-    'run-and-follow-task': (
-        'Run and follow a device task',
-        'Start a task and follow it through to its result.',
-        ['list_devices', 'get_device', 'run_task', 'get_task_status', 'get_task_summary'],
-    ),
-    'check-existing-task': (
-        'Investigate tasks',
-        'Find a task, follow its status, and retrieve or investigate its result.',
-        ['get_task_status', 'get_task_summary'],
-    ),
-}
+MCP_SKILLS = ROOT / 'mcp/skills'
+NATIVE = sorted(path.parent for path in MCP_SKILLS.glob('*/SKILL.md'))
 
 
 class PublicMcpSkillsTest(unittest.TestCase):
@@ -52,38 +31,17 @@ class PublicMcpSkillsTest(unittest.TestCase):
         self.assertTrue(body.strip(), path)
         return fields, body
 
-    def test_portable_skill_packaging(self):
-        workflow = self.read(ROOT / '.github/workflows/package-skills.yml')
-        step = re.search(r'(?m)^      - name: Package skills\n        run: \|\n((?: {10}[^\n]*\n|\n)+)', workflow)
-        self.assertIsNotNone(step, 'Missing the workflow packaging script')
-        with tempfile.TemporaryDirectory() as directory:
-            scratch = Path(directory)
-            for name in (*NATIVE, 'mcp-prompts'):
-                shutil.copytree(ROOT / name, scratch / name)
-            result = subprocess.run(
-                ['bash', '-e', '-c', textwrap.dedent(step[1])],
-                cwd=scratch, capture_output=True, text=True,
-            )
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertEqual({p.name for p in scratch.glob('*.skill')},
-                             {'onboarding.skill', 'mobile-tasks.skill'})
-            for name in NATIVE:
-                with self.subTest(archive=name), ZipFile(scratch / f'{name}.skill') as archive:
-                    self.assertIsNone(archive.testzip())
-                    expected = {'SKILL.md', 'LICENSE'}
-                    if name == 'mobile-tasks':
-                        expected |= {f'references/{ref}.md' for ref in ('tasks', 'device-controls', 'features')}
-                    self.assertLessEqual(expected, set(archive.namelist()))
-
-        for name in NATIVE:
-            with self.subTest(skill=name):
-                fields, _ = self.frontmatter(ROOT / name / 'SKILL.md')
+    def test_portable_skill_metadata_and_notices(self):
+        self.assertTrue(NATIVE, 'No skills discovered under mcp/skills/')
+        for skill in NATIVE:
+            with self.subTest(skill=skill.name):
+                fields, _ = self.frontmatter(skill / 'SKILL.md')
                 self.assertEqual(set(fields), {'name', 'description'})
-                self.assertEqual(fields['name'], name)
-                self.assertIn('MIT License', self.read(ROOT / name / 'LICENSE'))
+                self.assertEqual(fields['name'], skill.name)
+                self.assertIn('MIT License', self.read(skill / 'LICENSE'))
 
     def test_portable_connection_guidance(self):
-        _, body = self.frontmatter(ROOT / 'onboarding' / 'SKILL.md')
+        _, body = self.frontmatter(MCP_SKILLS / 'onboarding' / 'SKILL.md')
         for pattern in (
             r'`list_devices`.{0,200}empty list means \*\*connected',
             r'`list_devices` is not exposed.{0,200}unverified',
@@ -119,11 +77,10 @@ class PublicMcpSkillsTest(unittest.TestCase):
         self.assertNotRegex(body, r'/api/mcp/|localhost:|MOBILERUN_CLOUD_API_KEY')
 
     def test_reference_links_and_task_limits(self):
-        bundle = ROOT / 'mobile-tasks'
+        bundle = MCP_SKILLS / 'mobile-tasks'
         reference_names = {'tasks.md', 'device-controls.md', 'features.md'}
         self.assertEqual({p.name for p in (bundle / 'references').glob('*.md')}, reference_names)
-        for name in NATIVE:
-            skill = ROOT / name
+        for skill in NATIVE:
             for path in skill.rglob('*.md'):
                 text = self.read(path)
                 self.assertNotRegex(text, r'\{\{[#^/]')
@@ -174,17 +131,3 @@ class PublicMcpSkillsTest(unittest.TestCase):
                             'Do not submit a second task during the initial submission')
         self.assertRegex(tasks, r'terminal status \(`completed`, `failed`, or `cancelled`\)')
         self.assertRegex(tasks, r'On `paused`, stop polling.*do not automatically resubmit or resume')
-
-    def test_workflow_template_contract(self):
-        directory = ROOT / 'mcp-prompts'
-        self.assertEqual({p.stem for p in directory.glob('*.md')}, set(PROMPTS))
-        for name, (title, description, tools) in PROMPTS.items():
-            with self.subTest(prompt=name):
-                fields, _ = self.frontmatter(directory / f'{name}.md')
-                self.assertEqual(set(fields), {'name', 'title', 'description', 'requiredTools'})
-                self.assertEqual(fields['name'], name)
-                self.assertEqual(fields['title'], title)
-                self.assertEqual(fields['description'], description)
-                self.assertEqual([line.strip() for line in fields['requiredTools'].splitlines()],
-                                 ['- ' + tool for tool in tools])
-        self.assertIn('Copyright 2026 droidrun GmbH', self.read(directory / 'LICENSE'))

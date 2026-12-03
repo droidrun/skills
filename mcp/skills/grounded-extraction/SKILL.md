@@ -45,16 +45,10 @@ Include these instructions in the goal as applicable:
 
 ## Verify before reporting
 
-Retrieve available task screenshots with `get_task_media_screenshot({taskId})` where exposed, or pass an `index` from the available media for a particular screenshot. The tool returns URLs or metadata, not inline images. Open the returned image before using it as evidence, and match it to the correct listing and source labels. If the tool is missing, direct the user to the task history in Cloud **Activity**; screenshots are not guaranteed there. Recheck conflicts and mark fields unverified when evidence is missing or inconclusive. A later live capture cannot verify a screen the task already left.
+Review task output from `get_task_summary` and captured evidence from `get_task_media_screenshot` where exposed. Otherwise, link [Cloud Activity](https://cloud.mobilerun.ai/activity) for available task screenshots. Match evidence to the listing and source labels before reporting a value. Mark fields unverified when evidence is missing or inconclusive. A later live capture cannot verify a screen the task already left. Do not copy raw media URLs or unreviewed screenshots into reports.
 
 ## Oversize live screenshots
 
-`get_device_screenshot({deviceId})` returns an inline PNG and fails above 256 KiB. For an in-scope saved capture on the evidence screen, where the tools are exposed:
-
-1. Call `manage_device_screenshots_capture({deviceId, save: true})` once. The capture can be saved upstream even if inline delivery fails with `screenshot_too_large`.
-2. Call `manage_device_screenshots_list({deviceId})` and identify the new capture from its metadata before retrying or choosing a screenshot.
-3. Call `manage_device_screenshots_image({deviceId, screenshotId})` and download the image using the returned short-lived `url`. Treat the signed URL as private. If the saved capture or download cannot be verified, report the evidence gap.
-
-If the saved-capture tools are missing and the evidence screen is still visible, direct the user to Cloud **Devices** → **View stream** → **Take screenshot**. Find saved captures under **Devices** → **Manage device** → **Media** → **Screenshots**.
+Use `get_device_screenshot({deviceId})` only under the `mobile-tasks` manual-action rules. It returns an inline PNG and fails above 256 KiB. If the evidence screen is still visible, direct the user to Cloud **Devices** → **View stream** → **Take screenshot**. Find saved captures under **Devices** → **Manage device** → **Media** → **Screenshots**.
 
 Load the `mobile-tasks` skill by name for task execution and when to use direct device controls.

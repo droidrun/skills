@@ -5,7 +5,7 @@ description: Use when a Mobilerun task needs a precise slider or SeekBar value, 
 
 # Precise UI controls
 
-Put the target, verification step, and stopping point in the `run_task` goal. Apply the same checks to direct device actions when appropriate. If the needed controls are not exposed, direct the user to Cloud **Devices** → **View stream** for manual control. Load the `mobile-tasks` skill by name for task execution and when to use direct controls.
+Put the target, verification step, and stopping point in the `run_task` goal. Load `mobile-tasks` for task execution and when direct controls are allowed. Apply the same checks during allowed direct control. If those controls are not exposed, direct the user to Cloud **Devices** → **View stream**.
 
 ## Set a slider or SeekBar
 
@@ -16,8 +16,8 @@ Put the target, verification step, and stopping point in the `run_task` goal. Ap
 ## Replace text in the intended field
 
 1. Name the screen and field label in the goal. Identify it by label and resource ID when available, tap it, then verify the same field has focus before clearing or typing. A visible keyboard alone does not prove which field is focused. For direct actions, `get_device_ui_state` may expose `focused.resourceId` or a node with a `focused` flag.
-2. To replace text, use the app's **Select all** and delete, or use `device_action_keyboard_clear({deviceId})` when doing direct control and the tool is exposed. Verify the intended field is empty before typing. `device_action_keyboard_write` with `clear: true` is not proof of an empty field, especially with a mid-text cursor. If UI state masks the focused value, verify using the visible field or its empty placeholder for non-secret text; do not treat masked or absent text as empty.
-3. Type only after confirming focus and emptiness. Read back the resulting non-secret value in that same field. Stop if it cannot be verified. For password entry, load `secure-credentials` instead of trying to read back the secret.
+2. To replace text, use the app's **Select all** and delete, or use `device_action_keyboard_clear({deviceId})` when doing direct control and the tool is exposed. Verify the intended field is empty before typing. If UI state masks the focused value, verify using the visible field or its empty placeholder for non-secret text; do not treat masked or absent text as empty.
+3. Type only after confirming focus and emptiness. Read back the resulting non-secret value in that same field. Stop if it cannot be verified. For password entry, load `secure-credentials`. If manual text entry is unavailable in this chat, stop and explain the limitation.
 
 ## Search in the right category
 

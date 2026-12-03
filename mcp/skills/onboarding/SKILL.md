@@ -1,46 +1,50 @@
 ---
 name: onboarding
-description: Use when a user connects Mobilerun, checks an installation, has no devices, wants a first Android cloud phone or a physical or iOS device, or needs account or connection help.
+description: Use when handling the first Mobilerun request in a conversation, checking an installation or connection, finding devices, setting up a first Android or iOS phone, or connecting a physical handset.
 ---
 
 # Get started with Mobilerun
+
+Use the `mobilerun` skill for capability routing. Follow this setup on the first request; do not restart it if already done for this chat.
 
 ## Connect and choose a goal
 
 For a no-spend or local-only installation check, inspect the plugin manifest and MCP configuration without live calls, phone creation, or task execution. Report what you verified locally and stop; do not claim a live connection.
 
-Otherwise, use only the Mobilerun tools exposed by the host. When `list_devices` is available, call it to check the connection and discover phones. A successful empty list means **connected**, but this connection returned no devices. If `list_devices` is not exposed, report that device inventory and live connectivity are unverified. Do not treat that as an empty inventory. If other Mobilerun tools are exposed, check the selected profile before assuming the connection is unavailable.
+On the first live Mobilerun request in each chat, discover and call `list_devices` before answering. MCP tools may be deferred. If `list_devices` is not loaded, use the host's tool search: search for `list_devices`, then `Mobilerun` if needed. Call it when exposed. A successful empty list means **connected**, with no devices returned.
 
-If setup or reconnection is needed, follow the package's setup instructions and use the host's plugin/MCP connection interface. Keep the configured endpoint and auth mode; do not switch to a broader route to get missing tools. Do not prescribe browser sign-in for a local or temporary test bridge:
+If discovery finds nothing or the host has no discovery mechanism, report that device inventory and live connectivity are unverified. Suggest checking that the Mobilerun connection is enabled; do not assume it is down. If the call fails, report the actual error and give one relevant recovery step. Keep the configured endpoint and auth mode; never ask for secrets in chat.
 
-- **Hosted OAuth:** If the connection is not already authorized, complete the host's browser sign-in and consent flow, then return to the host. If workspace approval is required, ask a workspace administrator. Keep passwords, tokens and sign-in codes out of chat.
+If setup or reconnection is needed, follow the package's setup instructions. Do not prescribe browser sign-in for a local or remote bridge unless its configured auth requires it:
+
+- **Hosted OAuth:** Use the host's browser sign-in and consent flow, then return to the host. If approval is required, ask an administrator.
 - **Local authenticated bridge:** Check that the local MCP server and bridge are running and that the configured credential is available to the bridge. Do not ask for secrets in chat.
-- **Temporary remote test bridge:** If configured for no client authentication, check the bridge endpoint and availability rather than asking for sign-in or an API key.
+- **Remote bridge without client authentication:** Check the bridge endpoint and availability rather than asking for sign-in or an API key.
 
 Ask what the user wants to do only when their goal is missing. Useful starting points: test an app, complete a mobile task, or inspect a phone. If the goal is already clear, continue with it.
 
 ## First useful run
 
-1. **Reuse a suitable device** from the list. Pick the best ready device, or resume a suitable stopped device without asking if the operation is exposed, supported and within scope. Resuming may consume device minutes or capacity. Stop a device resumed for the task when work is done if stopping is in scope, exposed and supported, unless the user wants it left running. Cloud iOS devices cannot be stopped or resumed. Respect an explicitly requested device and spending limits. Recommend an **Android cloud phone** as a first-device option only if no suitable device exists and the user has no platform preference; check available capacity and applicable usage. Keep an explicit iOS choice instead of replacing it with Android.
-2. **Use `account-and-billing` to obtain approval before creating a cloud phone**, even if `create_device` is exposed. Continue once you have the new device ID.
-3. **Wait for readiness.** Keep the returned device ID. If `get_device` is exposed, poll at a reasonable interval until `ready`, for at most 5 minutes or 10 calls, whichever comes first (or a shorter host limit). Stop immediately on `terminated`. A device can remain `stopped` after resume is acknowledged; continue polling within the budget after a successful resume. Otherwise stop on `stopped`. `maintenance` and `unknown` may be temporary, but stop when the budget expires. Without `get_device`, use a device only if an exposed operation reports it as ready. If readiness is not verified, report the device ID and last verified state. Do not create a replacement without approval. If provisioning returns an error, use the recovery table below rather than creating duplicates.
-4. **Do the user's work.** Load the `mobile-tasks` skill by name for task execution, app installation, direct control, cleanup, or result reporting. Check that the required tools are exposed before acting.
+For requests that don't need a phone, skip selection, provisioning, and the viewer. If the user is new, use **What you can create on each plan** in `account-and-billing`. If their plan is unknown, explain the options without claiming to know their eligibility.
 
-If the user asks for a “physical phone,” clarify whether they mean a hosted physical device or their own handset; a cloud Android phone is virtual, while dedicated cloud iOS uses a physical iPhone. For an owned phone, use the exposed personal-device connection operation if available and have the user complete device-side setup; otherwise explain that this connection cannot register it. A `device_slot` is not a substitute for an Android cloud phone. If the user explicitly requests iOS, keep that choice and use the account's iOS eligibility instead of silently switching platforms.
+1. **Reuse a suitable device** from the list unless the user asks for a new one. Pick the best ready device, or resume a suitable stopped device without asking if the operation is exposed, supported and within scope. Resuming may consume device minutes or capacity. Stop a device resumed for the task when work is done if stopping is in scope, exposed and supported, unless the user wants it left running. Cloud iOS devices cannot be stopped or resumed. Respect an explicitly requested device and spending limits. If no suitable device exists and there is no platform preference, suggest Android. Keep an explicit iOS choice.
+2. **If the user requested a new phone**, use the MCP creation flow in `account-and-billing` without asking again. If no phone is suitable and creation wasn't requested, ask once before creating. Continue once you have the device ID.
+3. **Wait for readiness.** Keep the device ID and follow **Wait for readiness** in the `mobile-tasks` device-controls reference. Do not create a replacement without approval.
+4. **Open the viewer yourself.** When the phone is ready, call `open_device_stream({deviceId})` before the first task or direct action if exposed and not already open. Open it at most once per device per chat unless the user asks to reopen it. On a device switch, apply this step to the new device without reopening a viewer already opened in this chat. If the tool is missing or the viewer is unavailable, do not loop; offer [Devices → View stream](https://cloud.mobilerun.ai/devices) when the user needs it.
+5. **Do the user's work.** Load the `mobile-tasks` skill for on-device goals. Continue without a setup questionnaire when the goal is clear.
+
+If the user asks for a “physical phone,” clarify whether they mean a hosted physical device or their own handset; a cloud Android phone is virtual, while dedicated cloud iOS uses a physical iPhone. For their own phone, follow the **Device slots** guidance in `account-and-billing`. Use the exposed personal-device connection operation if available and have the user complete device-side setup; otherwise explain that this connection cannot register it. If the user explicitly requests iOS, keep that choice and use the account's iOS eligibility instead of silently switching platforms.
 
 ## Account and connection recovery
 
 | Result | Next step |
 | --- | --- |
-| No Mobilerun tools | Enable the plugin/MCP connection in the host and check workspace availability. |
 | Authentication expired / unauthenticated | Recover using the configured auth mode above. |
-| Permission denied | Check the selected account/workspace and its access permissions. |
+| Permission denied / 403, `PAYMENT_REQUIRED` / 402, or quota error | Follow the error guidance in `account-and-billing`. |
 | `DEVICE_TYPE_UNAVAILABLE` / 422 | Explain the unavailable type. Offer Android for a first phone with no platform preference; never switch an explicit platform choice without agreement. |
 | `SUBSCRIPTION_REQUIRED` | Explain the requested device's plan requirement. Ask before changing platform or plan. |
-| `PAYMENT_REQUIRED` / 402 | Use the returned reason to check device minutes, execution credits, or concurrency in the active workspace. |
-| `RESOURCE_EXHAUSTED` / 429 | Check available plan slots/concurrency before provisioning again. |
-| Interrupted creation | Inspect the device list and any returned device ID before the user retries in Cloud. |
+| Interrupted creation | Follow the ambiguous-result guidance in `account-and-billing`. |
 
-Only when answering a relevant account/feature-requirement question or confirmed entitlement limitation, explain the applicable requirement. Subscription slots, device minutes, concurrency and execution credits are distinct; check the applicable one rather than assuming an upgrade is required. For current balances, have the user check the active workspace account usage settings in their browser. Optionally offer [execution credits information](https://docs.mobilerun.ai/credits) for such questions or limitations, not for missing tools or connectivity errors; do not fetch it as part of routine work. Reconnecting does not change balances.
+For uncertain features, limits, plans, setup, or errors, follow **Look up Mobilerun docs** in `mobilerun`. Subscription slots, device minutes, concurrency, and execution credits are distinct; don't assume an upgrade is required. For current balances, have the user check account usage settings. Reconnecting does not change balances.
 
 For a device goal, finish with the result, selected device and task ID. Do not narrate tool steps or offer another setup questionnaire.

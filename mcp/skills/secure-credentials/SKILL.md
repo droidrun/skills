@@ -5,17 +5,14 @@ description: Use when a Mobilerun task needs a stored credential, a login form h
 
 # Secure credentials
 
-Credential references keep raw values out of the host's task text. They do not prevent the on-device agent from entering a password into the wrong field.
+Keep passwords and verification codes out of chat and task messages. Vault references keep the raw values out of the host's task text, but do not prevent entry into the wrong field.
 
-## Find the credential and preflight the form
+## Sign in safely
 
-1. If given an app label rather than a package, match the label to its `package_name` with `list_apps_on_device({deviceId})`, where exposed. Look for its vault entry with `list_credentials({packageName})` and match `credentialName` in the returned metadata. If there is no match, use `list_credentials({})` to look for the expected name across packages. A generic name like `login` under a generic package does not identify the right account. Ask the user to confirm the package and credential name when the match is ambiguous; never try candidates in turn.
-2. Before supplying the credential, inspect the target form without it. Read visible password rules (for example, minimum length or an uppercase requirement). Vault metadata cannot tell you whether the password meets those rules. If a mismatch is known, or the form rejects the password, stop and ask the user to resolve it. Do not reveal, modify, or repeatedly submit the password to test it.
-3. Before entering credentials, obtain the user's approval. If `run_task` exposes `credentials`, pass only the confirmed reference: `credentials: [{packageName: "<vault package>", credentialNames: ["<confirmed name>"]}]`. The vault package and the target app package can differ; identify the target app separately in the goal. If `run_task` or `credentials` is missing, direct the user to Cloud **Credentials** to manage the stored entry, or to **Devices → View stream** to sign in manually. Never substitute raw values in the task or chat.
-
-## Put the field constraint in the `run_task` goal
-
-> In the specified marketplace app, open the sign-in form. Identify the Email and Password fields separately. Use only the approved non-secret identifier for Email. Immediately before entering the stored password, verify that focus is on the masked Password field. Never type a secret into a non-password field, even if it is the only field visible. If you cannot verify the app, field, or focus, stop and report what is missing without quoting any credential. Do not reveal the password with a visibility toggle or include credentials in thoughts, screenshots you request, or results. Report only the login outcome or a non-sensitive blocker.
+1. Have the task open the correct app and stop on the sign-in form without entering credentials. Check any visible password requirements. If a known rule is not met or the form rejects a password, stop; do not reveal, modify, or repeatedly submit it.
+2. If the user wants a stored login, use `list_credentials` where exposed to match the vault package and credential name. Confirm ambiguous matches with the user; never try candidates in turn. The vault package and target app can differ.
+3. If `run_task` exposes `credentials`, obtain approval before entering a stored login and pass only the confirmed reference: `credentials: [{packageName: "<vault package>", credentialNames: ["<confirmed name>"]}]`. Tell the task to verify the app and that the masked Password field has focus immediately before entering the password. Never type a secret into a non-password field, use a visibility toggle, or include it in task output or evidence. If the app, field, or focus cannot be verified, stop.
+4. If the connection does not expose the tools or arguments needed for the approved reference, have the user manage it in [Cloud Credentials](https://cloud.mobilerun.ai/credentials) or enter it directly in the [device viewer](https://cloud.mobilerun.ai/devices). Do not use a raw secret as a substitute.
 
 ## Handle suspected exposure
 

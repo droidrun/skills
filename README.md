@@ -5,13 +5,14 @@ A monorepo of Mobilerun agent skills and OpenClaw plugins.
 ## Available Skills
 
 - [mobilerun-routines](./mobilerun-routines) — Build, verify, schedule, and repair routines, Serverless Functions, and sandboxes.
+- [mobilerun](./mcp/skills/mobilerun) — Discover the tools exposed by the current connection and find the right Mobilerun capability or Cloud fallback.
 - [onboarding](./mcp/skills/onboarding) — Verify a Mobilerun connection and get to the first authorized device.
 - [mobile-tasks](./mcp/skills/mobile-tasks) — Use a ready device, run and follow tasks, and check feature requirements.
-- [account-and-billing](./mcp/skills/account-and-billing) — Confirm the workspace, choose phone billing, and handle purchases and billing errors.
+- [account-and-billing](./mcp/skills/account-and-billing) — Understand phone plans, create requested phones, and handle purchase approvals and billing errors.
 - [device-fleet](./mcp/skills/device-fleet) — Pilot and run a fleet, verify proxy setup, and clean up resources.
 - [secure-credentials](./mcp/skills/secure-credentials) — Handle app credentials without exposing secrets in chat or task instructions.
 - [grounded-extraction](./mcp/skills/grounded-extraction) — Extract data from observed app content and report what could not be verified.
-- [ui-controls](./mcp/skills/ui-controls) — Use low-level device controls with fresh UI evidence.
+- [ui-controls](./mcp/skills/ui-controls) — Specify precise UI actions in tasks and verify the result when manual control is allowed.
 
 ### [mobilerun-cloud](./mobilerun-cloud)
 
@@ -98,12 +99,11 @@ python3 -B -m unittest discover -s tests -v
 
 | File here | Upstream source at the revision above |
 | --- | --- |
-| `mcp/skills/onboarding/SKILL.md` | Plugins: `shared/onboarding-first-device.md`; common hosted setup (skip sign-in if connected, use the host browser authorization flow, keep secrets out of chat, and resolve workspace approval) from `plugins/claude/skills/onboarding/SKILL.md`, `plugins/openai/skills/onboarding/SKILL.md`, and `plugins/openclaw/skills/onboarding/SKILL.md`; the rule against switching to a broader endpoint from `plugins/cursor/skills/onboarding/SKILL.md`; local bridge credential recovery from `plugins/test-plugin/skills/onboarding/SKILL.md`; no-client-auth case from `testing/mcp/package_plugins.py`. Host menus and endpoints are not copied. |
+| `mcp/skills/onboarding/SKILL.md` | Plugins: `shared/onboarding-first-device.md`, provider onboarding instructions under `plugins/`, and MCP packaging guidance in `testing/mcp/package_plugins.py`. Host menus and endpoints are not copied. |
 | `mcp/skills/onboarding/LICENSE` | Plugins: `LICENSE` (MIT, including copyright notice). |
 | `mcp/skills/mobile-tasks/SKILL.md` | Plugins: `shared/skills/mobile-tasks/SKILL.md`. |
 | `mcp/skills/mobile-tasks/references/tasks.md` | Plugins: `shared/skills/mobile-tasks/references/tasks.md`. |
 | `mcp/skills/mobile-tasks/references/device-controls.md` | Plugins: `shared/skills/mobile-tasks/references/device-controls.md`. |
-| `mcp/skills/mobile-tasks/references/features.md` | Plugins: `shared/skills/mobile-tasks/references/features.md`. |
 | `mcp/skills/mobile-tasks/LICENSE` | Plugins: `LICENSE` (MIT, including copyright notice). |
 
 The bundled notices apply to these files only. The Cursor package retains its own Apache-2.0 notice.
@@ -118,6 +118,7 @@ The `.skill` zip files are built automatically on every push to `master` and att
 ├── README.md
 ├── .github/workflows/           # auto-packaging + mobile-harness sync
 ├── mcp/skills/                  # public MCP skills copied into plugins
+│   ├── mobilerun/
 │   ├── onboarding/
 │   ├── mobile-tasks/
 │   ├── account-and-billing/

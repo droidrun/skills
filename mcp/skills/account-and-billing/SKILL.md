@@ -7,7 +7,12 @@ description: Use when a Mobilerun request involves cloud phone creation, plans, 
 
 ## Phone creation
 
-An explicit request for a new phone is approval to provision that phone within the discussed terms. If the user did not request a new phone, get approval before creating one. If `create_device` is exposed, call it with `deviceType: "android_cloud_phone"` or `"ios_phone"`, a clear name, and a fresh `clientRequestId`. Use `device_slot` only when the user explicitly requests a device slot, not as a substitute for a cloud phone. Apply the country choice from `mobilerun`. If the cost is known, mention it in one line; don't delay ordinary creation to ask again. Honor any host approval prompt. If the tool is unavailable, link [Cloud Devices](https://cloud.mobilerun.ai/devices) for the user to create it.
+An explicit request for a new phone is approval to provision that phone within the discussed terms. If the user did not request a new phone, get approval before creating one. There are two creation tools, each billed differently:
+
+- `create_device` creates a per-minute (pay-as-you-go) phone. Use it by default.
+- `create_device_subscription` puts the phone on a slot of the workspace's existing subscription. Use it only when the user asks for a subscription phone. It never buys or upgrades a plan; on `PAYMENT_REQUIRED` or `RESOURCE_EXHAUSTED`, report the error and ask before switching to per-minute `create_device`.
+
+Call the exposed tool with `deviceType: "android_cloud_phone"` or `"ios_phone"`, a clear name, a fresh `clientRequestId`, and `confirm: true` once you have the approval above. Neither tool creates a device slot or registers the user's own phone. Apply the country choice from `mobilerun`. If the cost is known, mention it in one line; don't delay ordinary creation to ask again. Honor any host approval prompt. If the tool is unavailable, link [Cloud Devices](https://cloud.mobilerun.ai/devices) for the user to create it.
 
 Keep the returned device ID and continue with `onboarding` at the readiness step: poll `get_device` within the readiness budget, open the viewer when ready, then continue the goal. After an ambiguous result, check `list_devices` for the intended phone before retrying. If you cannot check or the first request may still succeed, don't retry; the request ID alone doesn't guarantee deduplication. Reuse the same `clientRequestId` and arguments for any safe retry.
 

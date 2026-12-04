@@ -4,6 +4,16 @@ A monorepo of Mobilerun agent skills and OpenClaw plugins.
 
 ## Available Skills
 
+- [mobilerun-routines](./mobilerun-routines) — Build, verify, schedule, and repair routines, Serverless Functions, and sandboxes.
+- [mobilerun](./mcp/skills/mobilerun) — Discover the tools exposed by the current connection and find the right Mobilerun capability or Cloud fallback.
+- [onboarding](./mcp/skills/onboarding) — Verify a Mobilerun connection and get to the first authorized device.
+- [mobile-tasks](./mcp/skills/mobile-tasks) — Use a ready device, run and follow tasks, and check feature requirements.
+- [account-and-billing](./mcp/skills/account-and-billing) — Understand phone plans, create requested phones, and handle purchase approvals and billing errors.
+- [device-fleet](./mcp/skills/device-fleet) — Pilot and run a fleet, verify proxy setup, and clean up resources.
+- [secure-credentials](./mcp/skills/secure-credentials) — Handle app credentials without exposing secrets in chat or task instructions.
+- [grounded-extraction](./mcp/skills/grounded-extraction) — Extract data from observed app content and report what could not be verified.
+- [ui-controls](./mcp/skills/ui-controls) — Specify precise UI actions in tasks and verify the result when manual control is allowed.
+
 ### [mobilerun-framework](./mobilerun-framework)
 
 Reference for the Mobilerun Python framework, CLI, device APIs, macros, and repository architecture.
@@ -76,11 +86,36 @@ npx skills add droidrun/skills --skill mobilerun-assistant-mcp
 
 ## Adding a New Skill
 
-1. Create a new directory at the root (e.g. `my-skill/`)
+1. Create a new directory at the root (e.g. `my-skill/`), or under `mcp/skills/` for a public MCP skill.
 2. Add a `SKILL.md` with YAML frontmatter (`name` and `description` required)
 3. Add any reference files the skill needs
 
-The packaging workflow will automatically detect any directory with a `SKILL.md` and build a `.skill` file for it.
+The packaging workflow builds a `.skill` file for each top-level skill directory, not for skills under `mcp/skills/`.
+
+## Public MCP skills
+
+Plugin bundles copy skills, references and notices from a pinned Git revision.
+
+Run the offline contract checks before changing these files:
+
+```bash
+python3 -B -m unittest discover -s tests -v
+```
+
+### Source provenance
+
+- **Plugins**: [`droidrun/mobilerun-plugins` at `e91b0dc9a246a5b9be963130a80ae1c15c0dab1c`](https://github.com/droidrun/mobilerun-plugins/tree/e91b0dc9a246a5b9be963130a80ae1c15c0dab1c).
+
+| File here | Upstream source at the revision above |
+| --- | --- |
+| `mcp/skills/onboarding/SKILL.md` | Plugins: `shared/onboarding-first-device.md`, provider onboarding instructions under `plugins/`, and MCP packaging guidance in `testing/mcp/package_plugins.py`. Host menus and endpoints are not copied. |
+| `mcp/skills/onboarding/LICENSE` | Plugins: `LICENSE` (MIT, including copyright notice). |
+| `mcp/skills/mobile-tasks/SKILL.md` | Plugins: `shared/skills/mobile-tasks/SKILL.md`. |
+| `mcp/skills/mobile-tasks/references/tasks.md` | Plugins: `shared/skills/mobile-tasks/references/tasks.md`. |
+| `mcp/skills/mobile-tasks/references/device-controls.md` | Plugins: `shared/skills/mobile-tasks/references/device-controls.md`. |
+| `mcp/skills/mobile-tasks/LICENSE` | Plugins: `LICENSE` (MIT, including copyright notice). |
+
+The bundled notices apply to these files only. The Cursor package retains its own Apache-2.0 notice.
 
 ## Releasing
 
@@ -94,6 +129,15 @@ The `.skill` zip files are built automatically on every push to `master` and att
 ├── mobilerun-framework/
 │   ├── SKILL.md
 │   └── references/
+├── mcp/skills/                  # public MCP skills copied into plugins
+│   ├── mobilerun/
+│   ├── onboarding/
+│   ├── mobile-tasks/
+│   ├── account-and-billing/
+│   ├── device-fleet/
+│   ├── secure-credentials/
+│   ├── grounded-extraction/
+│   └── ui-controls/
 ├── mobilerun-cloud/
 │   ├── SKILL.md
 │   └── references/

@@ -1,0 +1,152 @@
+import re
+import unittest
+from pathlib import Path
+from urllib.parse import urlsplit
+
+
+ROOT = Path(__file__).resolve().parents[1]
+MCP_SKILLS = ROOT / 'mcp/skills'
+NATIVE = sorted(path.parent for path in MCP_SKILLS.glob('*/SKILL.md'))
+
+
+class PublicMcpSkillsTest(unittest.TestCase):
+    def read(self, path):
+        self.assertTrue(path.is_file(), f'Missing {path.relative_to(ROOT)}')
+        return path.read_text(encoding='utf-8')
+
+    def frontmatter(self, path):
+        # Structural check only. The MCP consumer tests parsing with real YAML.
+        text = self.read(path)
+        self.assertTrue(text.startswith('---\n'), path)
+        self.assertIn('\n---\n', text[4:], path)
+        header, body = text[4:].split('\n---\n', 1)
+        header = '\n'.join(line for line in header.splitlines() if not line.startswith('#'))
+        parts = re.split(r'\n(?=[A-Za-z]+:)', header)
+        fields = {}
+        for part in parts:
+            key, sep, value = part.partition(':')
+            self.assertTrue(sep and value.strip(), (path, key))
+            self.assertNotIn(key, fields, path)
+            fields[key] = value.strip()
+        self.assertTrue(body.strip(), path)
+        return fields, body
+
+    def test_portable_skill_metadata_and_notices(self):
+        self.assertIn(MCP_SKILLS / 'mobilerun', NATIVE, 'Missing the MCP capability map')
+        for skill in NATIVE:
+            with self.subTest(skill=skill.name):
+                fields, _ = self.frontmatter(skill / 'SKILL.md')
+                self.assertEqual(set(fields), {'name', 'description'})
+                self.assertEqual(fields['name'], skill.name)
+                self.assertIn('MIT License', self.read(skill / 'LICENSE'))
+
+    def test_onboarding_discovers_deferred_tools_before_reporting_missing_inventory(self):
+        _, body = self.frontmatter(MCP_SKILLS / 'onboarding' / 'SKILL.md')
+        self.assertRegex(body, r'(?s)tool search.*`list_devices`.*discovery finds nothing.*unverified')
+
+    def test_docs_lookup_routes_through_public_docs_mcp(self):
+        _, body = self.frontmatter(MCP_SKILLS / 'mobilerun' / 'SKILL.md')
+        section = re.search(r'(?ms)^## Look up Mobilerun docs\n(.*?)(?=^## |\Z)', body)
+        self.assertIsNotNone(section, 'Missing the central docs lookup rule')
+        self.assertIn('`search_mobilerun`', section[1])
+        self.assertIn('`query_docs_filesystem_mobilerun`', section[1])
+        self.assertRegex(section[1], r'not connected[^\n]*\]\(https://docs\.mobilerun\.ai\)')
+
+    def test_phone_creation_approval_and_retry(self):
+        _, body = self.frontmatter(MCP_SKILLS / 'account-and-billing' / 'SKILL.md')
+        creation = body.split('## Phone creation\n', 1)[1].split('\n## ', 1)[0]
+        for rule, pattern in (
+            ('explicit request approves that phone', r'(?i)explicit request[^.]*new phone[^.]*approval[^.]*that phone'),
+            ('unrequested creation needs approval', r'(?i)if the user did not request[^.]*approval before creating'),
+            ('ambiguous result needs an inventory check', r'(?i)ambiguous[^.]*check `list_devices`[^.]*before retrying'),
+        ):
+            with self.subTest(rule=rule):
+                self.assertRegex(creation, pattern)
+
+    def test_portable_connection_guidance(self):
+        _, body = self.frontmatter(MCP_SKILLS / 'onboarding' / 'SKILL.md')
+        for pattern in (
+            r'`list_devices`.{0,200}empty list means \*\*connected',
+            r'(?mi)^.*hosted OAuth.*browser.*$',
+            r'(?mi)^.*local .*bridge.*credential.*$',
+            r'(?mi)^.*do not.*browser sign-in.*bridge.*$',
+            r'(?mi)^.*no-spend.*without live calls.*phone creation.*task execution.*$',
+            r'(?i)keep an explicit iOS choice',
+            r'`mobile-tasks`',
+        ):
+            self.assertRegex(body, pattern)
+        remote = re.search(r'(?m)^- \*\*Remote bridge without client authentication:\*\* ([^\n]+(?:\n[ \t]+[^\n]+)*)', body)
+        self.assertIsNotNone(remote, 'Missing remote bridge recovery guidance')
+        recovery = ' '.join(remote[1].lower().split())
+        self.assertRegex(recovery, r'\b(?:check|verify|test|confirm)\b[^.!?;]*\b(?:endpoint|url)\b')
+        self.assertRegex(recovery, r'\b(?:availability|available|reachable|reachability|responds)\b')
+        auth = r'\b(?:sign[- ]?in|log[- ]?in|oauth|(?:browser|client) auth\w*|(?:client )?api keys?)\b'
+        # A denial can cover a list of credentials, but must not hide a new instruction.
+        auth_list = rf'{auth}(?:\s+(?:and|or)\s+(?:an? |browser )?{auth})*'
+        no_auth = (
+            rf"\b(?:rather than|instead of|without|avoid|skip|never|do not|don't)\s+"
+            rf"(?:(?:ask(?:ing)? for|us(?:e|ing)|requir(?:e|ing)|complet(?:e|ing))\s+)?"
+            rf'(?:an? |browser )?{auth_list}'
+            rf'|\bno (?:browser )?{auth_list}'
+            rf'|{auth_list} (?:is|are) not (?:needed|required)\b'
+        )
+        self.assertRegex(recovery, no_auth, 'Describe the no-client-auth case')
+        self.assertNotRegex(re.sub(no_auth, '', recovery), auth,
+                            'Do not require sign-in or a client API key when the connection has no client authentication')
+        self.assertNotRegex(body, r'/api/mcp/|localhost:|MOBILERUN_CLOUD_API_KEY')
+
+    def test_reference_links_and_task_limits(self):
+        bundle = MCP_SKILLS / 'mobile-tasks'
+        reference_names = {'tasks.md', 'device-controls.md'}
+        self.assertEqual({p.name for p in (bundle / 'references').glob('*.md')}, reference_names)
+        for skill in NATIVE:
+            for path in skill.rglob('*.md'):
+                text = self.read(path)
+                self.assertNotRegex(text, r'\{\{[#^/]')
+                for link in re.findall(r'\]\(([^)]+)\)', text):
+                    url = urlsplit(link)
+                    if not (url.scheme or url.netloc) and url.path:
+                        target = (path.parent / url.path).resolve()
+                        self.assertTrue(target.is_relative_to(skill), (path, link))
+                        self.assertTrue(target.is_file(), (path, link))
+
+        main = self.read(bundle / 'SKILL.md')
+        self.assertEqual(set(re.findall(r'\]\(references/(.+?\.md)\)', main)), reference_names)
+        self.assertRegex(main, r'(?mi)^.*check.*exposed.*optional write')
+        self.assertIn('5 minutes or 10 calls', self.read(bundle / 'references/device-controls.md'))
+        tasks = self.read(bundle / 'references/tasks.md')
+        self.assertRegex(tasks, r'Check that `run_task` is exposed before')
+        submission = re.search(r'(?ms)^2\. (.+?)(?=\n3\. )', tasks)
+        self.assertIsNotNone(submission, 'Missing task submission guidance')
+        instruction = ' '.join(submission[1].lower().split())
+        self.assertRegex(instruction,
+                         r'`run_task`[^.!?;]*\b(?:once|one time)\b'
+                         r'|\b(?:one|single) `run_task` (?:call|submission)\b')
+        # Look for repetition of the operation, regardless of what's being submitted.
+        repeat = (r'\b(?:re[- ]?submit|repeat (?:it|the (?:task|submission|call)))\b'
+                  r'|\b(?:submit|call|invoke|run|make|do it)\b'
+                  r'(?:(?!\b(?:and|but|then)\b)[^.!?;,])*?'
+                  r'\b(?:twice|second|again)\b')
+        no_repeat = rf"\b(?:do not|don't|never|avoid) (?:{repeat})"
+        self.assertRegex(instruction, rf'{no_repeat}|\bwait\b', 'Tell the reader not to immediately resubmit')
+
+        retry = r'\b(?:retry(?:ing)?|re[- ]?submit(?:ting)?|re[- ]?send(?:ing)?)\b'
+        check_status = (r'\b(?:check|inspect|verify|list)\b[^.!?;,]*?\b(?:status|tasks?)\b'
+                        r'|\b(?:use|call) `(?:list_tasks|get_task_status)`')
+        # A retry mentioned as the boundary for a status check is not a retry instruction.
+        before_retry = rf'\bbefore (?:you )?{retry}'
+        gated_retry = (rf'(?:{check_status})[^.!?;,]*?{before_retry}'
+                       rf'|{before_retry}[^.!?;,]*,\s*(?:{check_status})')
+        unresolved = r"\b(?:time[- ]?outs?|tim(?:e[sd]?|ing) out|errors?|no (?:response|reply)|(?:does not|doesn't) respond)\b"
+        no_retry = rf"\b(?:do not|don't|never|avoid) (?:immediately |automatically )?{retry}"
+        for clause in re.split(r'(?<=[.!?])\s+|\n(?=\n|\d+\. )', tasks.lower()):
+            if re.search(unresolved, clause):
+                candidate = re.sub(gated_retry, '', ' '.join(clause.split()))
+                self.assertNotRegex(re.sub(no_retry, '', candidate), retry,
+                                    'Check for an existing task before retrying an uncertain submission')
+
+        instruction = re.sub(gated_retry, '', instruction)
+        self.assertNotRegex(re.sub(no_repeat, '', instruction), repeat,
+                            'Do not submit a second task during the initial submission')
+        self.assertRegex(tasks, r'terminal status \(`completed`, `failed`, or `cancelled`\)')
+        self.assertRegex(tasks, r'On `paused`, stop polling.*do not automatically resubmit or resume')

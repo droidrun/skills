@@ -1,6 +1,6 @@
 ---
 name: onboarding
-description: Use when handling the first Mobilerun request in a conversation, checking an installation or connection, finding devices, setting up a first Android or iOS phone, or connecting a physical handset.
+description: Use when handling the first Mobilerun request in a conversation, checking an installation or connection, finding devices, setting up a first Android or iOS phone, or bringing their own phone (connecting a personal Android or iPhone).
 ---
 
 # Get started with Mobilerun
@@ -33,7 +33,18 @@ For requests that don't need a phone, skip selection, provisioning, and the view
 4. **Open the viewer yourself.** When the phone is ready, call `open_device_stream({deviceId})` before the first task or direct action if exposed and not already open. Open it at most once per device per chat unless the user asks to reopen it. On a device switch, apply this step to the new device without reopening a viewer already opened in this chat. If the tool is missing or the viewer is unavailable, do not loop; offer [Devices → View stream](https://cloud.mobilerun.ai/devices) when the user needs it.
 5. **Do the user's work.** Load the `mobile-tasks` skill for on-device goals. Continue without a setup questionnaire when the goal is clear.
 
-If the user asks for a “physical phone,” clarify whether they mean a hosted physical device or their own handset; a cloud Android phone is virtual, while dedicated cloud iOS uses a physical iPhone. For their own phone, do not call `create_device` or `create_device_subscription`; both create cloud phones. The user connects it themselves with the [Android guide](https://docs.mobilerun.ai/guides/connect-android) (Portal app) or the [iPhone guide](https://docs.mobilerun.ai/guides/connect-iphone). Once connected, it appears in `list_devices`. Mention the free Personal Phone slot from **Device slots** in `account-and-billing`. If the user explicitly requests iOS, keep that choice and use the account's iOS eligibility instead of silently switching platforms.
+If the user explicitly requests iOS, keep that choice and use the account's iOS eligibility instead of silently switching platforms.
+
+## Bring your own phone
+
+Users can bring their own Android phone or iPhone (a Personal Phone) instead of a cloud phone. If the user asks for a “physical phone,” clarify whether they mean a hosted physical device or their own handset; a cloud Android phone is virtual, while dedicated cloud iOS uses a physical iPhone.
+
+For their own phone, do not call `create_device` or `create_device_subscription`; both create cloud phones. The user connects it themselves:
+
+- **Android:** install the Portal app and follow the [Android guide](https://docs.mobilerun.ai/guides/connect-android).
+- **iPhone:** follow the [iPhone guide](https://docs.mobilerun.ai/guides/connect-iphone).
+
+Once connected, it appears in `list_devices`; continue from step 3 above. Mention the free Personal Phone slot from **Device slots** in `account-and-billing`.
 
 ## Account and connection recovery
 

@@ -28,7 +28,7 @@ Ask what the user wants to do only when their goal is missing. Useful starting p
 For requests that don't need a phone, skip selection, provisioning, and the viewer. If the user is new, use **What you can create on each plan** in `account-and-billing`. If their plan is unknown, explain the options without claiming to know their eligibility.
 
 1. **Reuse a suitable device** from the list unless the user asks for a new one. Pick the best ready device, or resume a suitable stopped device without asking if the operation is exposed, supported and within scope. Resuming may consume device minutes or capacity. Stop a device resumed for the task when work is done if stopping is in scope, exposed and supported, unless the user wants it left running. Cloud iOS devices cannot be stopped or resumed. Respect an explicitly requested device and spending limits. If no suitable device exists and there is no platform preference, suggest Android. Keep an explicit iOS choice.
-2. **If the user requested a new phone**, use the MCP creation flow in `account-and-billing` without asking again: `create_device` for a per-minute phone, or `create_device_subscription` for a slot on an existing subscription, both with `confirm: true`. If no phone is suitable and creation wasn't requested, ask once before creating. Continue once you have the device ID.
+2. **If the user requested a new phone**, use the MCP creation flow in `account-and-billing` without asking again: `create_device` with the `billing` chosen there and `confirm: true`. If no phone is suitable and creation wasn't requested, ask once before creating. Continue once you have the device ID.
 3. **Wait for readiness.** Keep the device ID and follow **Wait for readiness** in the `mobile-tasks` device-controls reference. Do not create a replacement without approval.
 4. **Open the viewer yourself.** When the phone is ready, call `open_device_stream({deviceId})` before the first task or direct action if exposed and not already open. Open it at most once per device per chat unless the user asks to reopen it. On a device switch, apply this step to the new device without reopening a viewer already opened in this chat. If the tool is missing or the viewer is unavailable, do not loop; offer [Devices → View stream](https://cloud.mobilerun.ai/devices) when the user needs it.
 5. **Do the user's work.** Load the `mobile-tasks` skill for on-device goals. Continue without a setup questionnaire when the goal is clear.
@@ -39,7 +39,7 @@ If the user explicitly requests iOS, keep that choice and use the account's iOS 
 
 Users can bring their own Android phone or iPhone (a Personal Phone) instead of a cloud phone. If the user asks for a “physical phone,” clarify whether they mean a hosted physical device or their own handset; a cloud Android phone is virtual, while dedicated cloud iOS uses a physical iPhone.
 
-For their own phone, do not call `create_device` or `create_device_subscription`; both create cloud phones. The user connects it themselves:
+For their own phone, do not call `create_device`; it creates cloud phones. The user connects it themselves:
 
 - **Android:** install the Portal app and follow the [Android guide](https://docs.mobilerun.ai/guides/connect-android).
 - **iPhone:** follow the [iPhone guide](https://docs.mobilerun.ai/guides/connect-iphone).

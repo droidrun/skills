@@ -65,13 +65,20 @@ class PublicMcpSkillsTest(unittest.TestCase):
         _, body = self.frontmatter(MCP_SKILLS / 'onboarding' / 'SKILL.md')
         self.assertRegex(body, r'(?s)tool search.*`list_devices`.*discovery finds nothing.*unverified')
 
-    def test_public_docs_come_before_optional_docs_mcp(self):
+    def test_onboarding_limits_inventory_to_device_requests(self):
+        _, body = self.frontmatter(MCP_SKILLS / 'onboarding' / 'SKILL.md')
+        self.assertRegex(body, r'(?i)docs or how-to questions[^.]*directly[^.]*without device inventory')
+        self.assertRegex(body, r'(?i)only when the request needs a device[^\n]*`list_devices`')
+
+    def test_docs_lookup_starts_with_public_docs_without_a_connector(self):
         _, body = self.frontmatter(MCP_SKILLS / 'mobilerun' / 'SKILL.md')
         section = re.search(r'(?ms)^## Look up Mobilerun docs\n(.*?)(?=^## |\Z)', body)
         self.assertIsNotNone(section, 'Missing the central docs lookup rule')
-        self.assertIn('`search_mobilerun`', section[1])
-        self.assertIn('`query_docs_filesystem_mobilerun`', section[1])
-        self.assertRegex(section[1], r'(?s)\]\(https://docs\.mobilerun\.ai\).*\boptional\b.*`search_mobilerun`')
+        self.assertRegex(section[1], r'start with the \[[^\]]+\]\(https://docs\.mobilerun\.ai\)')
+        for path in MCP.rglob('*.md'):
+            with self.subTest(path=path.relative_to(ROOT)):
+                self.assertNotRegex(self.read(path),
+                                    r'(?i)search_mobilerun|query_docs_filesystem_mobilerun|docs MCP')
 
     def test_phone_creation_approval_and_retry(self):
         _, body = self.frontmatter(MCP_SKILLS / 'account-and-billing' / 'SKILL.md')
@@ -196,3 +203,16 @@ class PublicMcpSkillsTest(unittest.TestCase):
         self.assertRegex(handoff, r'(?i)card exposure is possible or unknown[^.]*skip[^.]*summaries[^.]*evidence')
         self.assertRegex(handoff, r'(?i)if metadata-only status is unavailable[^.]*report[^.]*limit')
         self.assertRegex(tasks, r'(?i)if the pause reason is not visible[^.]*viewer[^.]*do not fetch a summary')
+        polling = re.search(r'(?m)^3\. (.*)$', tasks)[1]
+        self.assertRegex(polling, r'could reach payment.*\[Payment handoff\].*Poll `get_task_status`')
+        self.assertRegex(handoff, r'(?i)if metadata-only status is unavailable[^.]*do not read[^.]*status[^.]*summar')
+
+    def test_fleet_task_reads_defer_to_canonical_guidance(self):
+        fleet = self.read(MCP_SKILLS / 'device-fleet/references/fleet-runbook.md')
+        self.assertIn('Payment handoff', fleet)
+        self.assertNotRegex(fleet, r'`(?:list_tasks|get_task_status|get_task_summary)\b')
+
+    def test_catalog_lookup_does_not_require_the_installer(self):
+        controls = self.read(MCP_SKILLS / 'mobile-tasks/references/device-controls.md')
+        self.assertRegex(controls, r'(?i)for an install[^\n]*`manage_device_apps_install`')
+        self.assertRegex(controls, r'(?i)availability[^\n]*missing app[^\n]*without the install tool')

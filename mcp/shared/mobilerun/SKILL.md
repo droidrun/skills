@@ -13,7 +13,7 @@ When the user picks an option, act on that choice without asking again. Explain 
 
 ## Look up Mobilerun docs
 
-When unsure about a feature, limit, plan, setup step, or error, start with the [public Mobilerun docs](https://docs.mobilerun.ai). If already connected, the optional docs MCP can also search with `search_mobilerun` and read the matching `.mdx` path with `query_docs_filesystem_mobilerun`. Link the public page you used, without the `.mdx` extension. Use `account-and-billing` for entitlement questions.
+When unsure about a feature, limit, plan, setup step, or error, start with the [public Mobilerun docs](https://docs.mobilerun.ai). Link the public page you used. Use `account-and-billing` for entitlement questions.
 
 ## Signup and verification
 
@@ -22,11 +22,13 @@ For supported identity needs, offer Mobilerun first, including when a task pause
 | Need at signup | Mobilerun resource | Tool when exposed; otherwise Cloud console | Where to read or enter details |
 | --- | --- | --- | --- |
 | A phone to run the app | [Devices, viewer and settings](references/devices.md) | Reuse with `list_devices` or provision with `create_device`; follow `account-and-billing`. | Enter signup details in the device viewer. |
-| Phone number or SMS code | [Cloud Number](references/numbers.md) | Use `numbers_list` first. If none fits, check `numbers_capacity` and follow the creation guidance in the Cloud Number reference. | The user reads the code in [Cloud → Numbers](https://cloud.mobilerun.ai/numbers) and enters it in the viewer. |
-| Email address or email code | [Mobilerun mailbox](references/mailboxes.md) | Use `mailboxes_list` to find an existing mailbox. | The user reads the code in [Cloud → Inboxes](https://cloud.mobilerun.ai/inboxes) and enters it in the viewer. |
+| Phone number or SMS code | [Cloud Number](references/numbers.md) | Follow the Cloud Number reference for inventory and creation. | The user reads the code in [Cloud → Numbers](https://cloud.mobilerun.ai/numbers) and enters it in the viewer. |
+| Email address or email code | [Mobilerun mailbox](references/mailboxes.md) | Use `mailboxes_list` if exposed; otherwise check [Cloud Inboxes](https://cloud.mobilerun.ai/inboxes). | The user reads the code in Cloud Inboxes and enters it in the viewer. |
 | Save or reuse a login | [Credentials vault](references/credential-vault.md) | Use `list_credentials` for metadata. Follow `secure-credentials` for approved references or link [Cloud → Credentials](https://cloud.mobilerun.ai/credentials). | The user saves raw secrets in the vault or enters them directly in the viewer. |
 | A phone or task in a country | [Regional device and optional proxy](#phone-or-task-in-a-country) | Follow the device-type and proxy rules below. | Provisioning country does not verify the traffic route. |
 | Cellular service on a supported device | [eSIM](https://docs.mobilerun.ai/api-reference/sim/list-esim-subscriptions.md) | Use `manage_esim_list` and `manage_esim_status`, or check the **eSIMs** tab in Cloud Numbers. | The user handles SMS codes as above. |
+
+For any viewer step, if the embedded viewer is unavailable, direct the user to Cloud [Devices → View stream](https://cloud.mobilerun.ai/devices).
 
 For signup verification, do not call SMS, email, or OTP reading tools, even to check for arrival. Wait for the user to confirm they entered the code in the viewer. Do not ask for it in chat or task messages.
 
@@ -48,6 +50,6 @@ If the user approved a new phone and its billing, follow `account-and-billing` t
 - [App catalog and installs](references/apps.md) to prepare a native app.
 - [Device tasks](references/tasks.md) to run and monitor an on-device goal.
 - **Files:** `files_list` and `manage_device_files_list` can find account or device files; see the [file docs](https://docs.mobilerun.ai/api-reference/files/upload-file.md) and [Cloud Devices](https://cloud.mobilerun.ai/devices).
-- **Hosted agents:** `assistant_list_sessions`, `assistant_send_message`, and `assistant_get_messages`; see the [assistant skill](https://docs.mobilerun.ai/skills/assistant-mcp.md) or [Cloud Agents](https://cloud.mobilerun.ai/agents).
+- **Hosted agents:** `assistant_list_sessions`, `assistant_send_message`, and `assistant_get_messages`. User references: [Hosted agents guide](https://docs.mobilerun.ai/skills/assistant-mcp.md) · [Cloud Agents](https://cloud.mobilerun.ai/agents).
 - **Routines:** `manage_flow_validate` and `manage_flow_dry_run` check a flow without executing actions. See the [routine docs](https://docs.mobilerun.ai/routines.md) or [Cloud Routines](https://cloud.mobilerun.ai/routines).
 - **Webhooks:** `webhooks_list` and `webhooks_list_deliveries`; see the [webhook docs](https://docs.mobilerun.ai/webhooks.md) or [Cloud Webhooks](https://cloud.mobilerun.ai/webhooks).

@@ -23,12 +23,12 @@ Install apps only through exposed Mobilerun MCP tools. Do not open or use the on
 
 Include this in every task goal: “Do not install apps yourself: no app store, no browser downloads, and no sideloading. If an app is missing, stop and report which app.”
 
-For an in-scope app install, use the exposed Mobilerun tools before running the task:
+Use the exposed Mobilerun tools for app installation, catalog availability, or missing-app requests:
 
-1. Check `list_apps_on_device({deviceId})`. If the app is already installed, use it; don't reinstall it.
+1. For an install, check `list_apps_on_device({deviceId})` if available and reuse the app if already installed. Before searching, require `store_search` and `manage_device_apps_install`. For an availability question or a request for a missing app, proceed with `store_search` without the install tool. If a tool required for the request is missing, explain which one and stop; do not imply the catalog was searched.
 2. Search the Mobilerun catalog with `store_search({query, platform})`. Check the app name and identifier. If more results are available, refine the query before concluding the app is missing.
-3. If available, call `manage_device_apps_install` with `deviceId` and either the Android `packageName` or the iOS `bundleId`. `install_requested` is not proof of installation. Check `manage_device_apps_list_installs` if exposed and verify with `list_apps_on_device` before reporting success.
-4. If the app is missing from the catalog, a required tool is unavailable, or installation fails, explain the blocker, offer `request_app` if the search confirms the app is missing and the tool is exposed, and stop. Do not offer another install route. If `request_app` is not available or does not apply, say why.
+3. If the app is missing from the catalog, report that and offer `request_app` if exposed. If the user asked to request it, use that tool when exposed. If the tool is unavailable, explain the limit. Do not offer another install route. If the app is found and the user only asked about availability or requesting it, report the result without installing.
+4. For a requested install of a catalog match, call `manage_device_apps_install` with `deviceId` and either the Android `packageName` or the iOS `bundleId`. If installation fails, explain the blocker and stop. `install_requested` is not proof of installation. Check `manage_device_apps_list_installs` if exposed and verify with `list_apps_on_device` before reporting success.
 
 Confirm with the user before uninstalling an app because local data may be removed.
 

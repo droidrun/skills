@@ -5,7 +5,7 @@ description: Use when a Mobilerun task needs a precise slider or SeekBar value, 
 
 # Precise UI controls
 
-Put the target, verification step, and stopping point in the `run_task` goal. Load `mobile-tasks` for task execution and when direct controls are allowed. Apply the same checks during allowed direct control. If those controls are not exposed, direct the user to Cloud **Devices** → **View stream**.
+Check whether `run_task` is available first. If it is, put the target, verification step, and stopping point in the task goal. Load `mobile-tasks` for task execution and when direct controls are allowed. If `run_task` is unavailable, apply the same checks only when direct control is exposed and allowed; otherwise direct the user to Cloud [Devices → View stream](https://cloud.mobilerun.ai/devices).
 
 ## Set a slider or SeekBar
 

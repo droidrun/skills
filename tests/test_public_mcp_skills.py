@@ -86,6 +86,7 @@ class PublicMcpSkillsTest(unittest.TestCase):
         for rule, pattern in (
             ('minute is proposed unless a subscription slot was requested', r'(?i)propose `minute` unless[^.]*subscription slot'),
             ('confirmation covers selected billing', r'(?i)confirm[^.]*selected billing'),
+            ('minute consent uses the supported wording', r'Should I create it with minute billing\?'),
             ('confirm is required', r'`confirm: true`'),
             ('missing fields block creation', r'(?i)schema lacks either `billing` or `confirm`[^.]*stop'),
             ('no retry without both fields', r'(?i)do not[^.]*drop[^.]*retry'),
@@ -95,6 +96,14 @@ class PublicMcpSkillsTest(unittest.TestCase):
             with self.subTest(rule=rule):
                 self.assertRegex(creation, pattern)
 
+    def test_mcp_listing_avoids_pricing_and_offers(self):
+        commercial_wording = (r'(?i)\b(?:pric(?:e|es|ing)|trials?|discounts?|promotions?|'
+                              r'credit balances?|included credits|phone credits|subscription offers?|'
+                              r'subscription charges|minute rates?|free slots?|paid rentals?)\b')
+        for path in [ROOT / 'README.md', *MCP.rglob('*.md')]:
+            with self.subTest(path=path.relative_to(ROOT)):
+                self.assertNotRegex(self.read(path), commercial_wording)
+
     def test_portable_connection_guidance(self):
         _, body = self.frontmatter(MCP_SKILLS / 'onboarding' / 'SKILL.md')
         for pattern in (
@@ -102,7 +111,7 @@ class PublicMcpSkillsTest(unittest.TestCase):
             r'(?mi)^.*hosted OAuth.*browser.*$',
             r'(?mi)^.*local .*bridge.*credential.*$',
             r'(?mi)^.*do not.*browser sign-in.*bridge.*$',
-            r'(?mi)^.*no-spend.*without live calls.*phone creation.*task execution.*$',
+            r'(?mi)^.*local-only installation check.*without live calls.*phone creation.*task execution.*$',
             r'(?i)keep an explicit iOS choice',
             r'`mobile-tasks`',
         ):

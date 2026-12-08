@@ -65,13 +65,15 @@ class PublicMcpSkillsTest(unittest.TestCase):
         _, body = self.frontmatter(MCP_SKILLS / 'onboarding' / 'SKILL.md')
         self.assertRegex(body, r'(?s)tool search.*`list_devices`.*discovery finds nothing.*unverified')
 
-    def test_public_docs_come_before_optional_docs_mcp(self):
+    def test_docs_lookup_starts_with_public_docs_without_a_connector(self):
         _, body = self.frontmatter(MCP_SKILLS / 'mobilerun' / 'SKILL.md')
         section = re.search(r'(?ms)^## Look up Mobilerun docs\n(.*?)(?=^## |\Z)', body)
         self.assertIsNotNone(section, 'Missing the central docs lookup rule')
-        self.assertIn('`search_mobilerun`', section[1])
-        self.assertIn('`query_docs_filesystem_mobilerun`', section[1])
-        self.assertRegex(section[1], r'(?s)\]\(https://docs\.mobilerun\.ai\).*\boptional\b.*`search_mobilerun`')
+        self.assertRegex(section[1], r'start with the \[[^\]]+\]\(https://docs\.mobilerun\.ai\)')
+        for path in MCP.rglob('*.md'):
+            with self.subTest(path=path.relative_to(ROOT)):
+                self.assertNotRegex(self.read(path),
+                                    r'(?i)search_mobilerun|query_docs_filesystem_mobilerun|docs MCP')
 
     def test_phone_creation_approval_and_retry(self):
         _, body = self.frontmatter(MCP_SKILLS / 'account-and-billing' / 'SKILL.md')

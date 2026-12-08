@@ -13,7 +13,7 @@ When the user picks an option, act on that choice without asking again. Explain 
 
 ## Look up Mobilerun docs
 
-When unsure about a feature, limit, plan, setup step, or error, start with the [public Mobilerun docs](https://docs.mobilerun.ai). If already connected, the optional docs MCP can also search with `search_mobilerun` and read the matching `.mdx` path with `query_docs_filesystem_mobilerun`. Link the public page you used, without the `.mdx` extension. Use `account-and-billing` for entitlement questions.
+When unsure about a feature, limit, plan, setup step, or error, start with the [public Mobilerun docs](https://docs.mobilerun.ai). Link the public page you used. Use `account-and-billing` for entitlement questions.
 
 ## Signup and verification
 

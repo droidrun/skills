@@ -16,7 +16,6 @@ The source checkout's `mobilerun/README.md` and package READMEs are the detailed
 | `models` | Shared value types, without IO or SDK |
 | `config`, `utils`, `errors`, `logs` | Configuration, helpers, errors and logging |
 | `macro` | Recording, state-guarded replay and macro operator |
-| `sandbox` | Optional plugin for packaging typed `@cloud` functions, deploying endpoints or scheduled workflows, and invoking and polling runs |
 | `skills` | Discover, install and remove bundled skills |
 | `mcp` | Install and manage the public MCP server configuration |
 | `addons` | Plugin discovery and entry-point group settings |
@@ -24,8 +23,6 @@ The source checkout's `mobilerun/README.md` and package READMEs are the detailed
 | `diagnostics`, `assets` | Diagnostics and bundled data |
 
 `mobilerun.__version__` exposes the installed Mobilerun distribution version as a string.
-
-The `sandbox` extra uses `mobilerun-functions[device]==0.1.0` (`mobilerun_functions`), replacing `mobilerun-routines`. See [sandbox cloud functions](sandbox.md).
 
 `tests/unit/test_import_boundaries.py` defines the intended boundaries. Shared packages must not import features; features must not import each other or agents. Clients and utils must not import core; utils imports only utils within Mobilerun. SDK imports belong in cloud clients. Legacy aliases have specific test exceptions; feature CLI code may import `cli/base`. Clients never import core or the root `mobilerun` package (use `mobilerun.version` for the version); core and features may call clients.
 
@@ -35,7 +32,7 @@ The repository `skills/` is a submodule, not the Python `mobilerun/skills/` pack
 
 ## Where code goes
 
-Shared `errors/`, `models/`, `utils/`, `cli/`, `config/` and `logs/` serve core and clients. Features (`macro`, `mcp`, `skills`, `sandbox`) own their CLI, errors, models and settings. Features may import shared, core and clients; core may import clients; clients never import core or the root package; shared code never imports features.
+Shared `errors/`, `models/`, `utils/`, `cli/`, `config/` and `logs/` serve core and clients. Features (`macro`, `mcp`, `skills`) own their CLI, errors, models and settings. Features may import shared, core and clients; core may import clients; clients never import core or the root package; shared code never imports features.
 
 ## Write an extension and actions
 

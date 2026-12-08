@@ -1,6 +1,6 @@
 # CLI command index
 
-Reflects the Mobilerun 0.7.4 CLI. Deprecated top-level and device aliases are unavailable; use the command paths below. Run `mobilerun <command> --help` for complete options and authoritative argument details. Macro, mcp, sandbox and skills register via `mobilerun.cli` entry points; sandbox deployments require the `sandbox` extra. The optional `agent` group requires `mobilerun-agents` and is not indexed here.
+Reflects the Mobilerun 0.7.4 CLI. Deprecated top-level and device aliases are unavailable; use the command paths below. Run `mobilerun <command> --help` for complete options and authoritative argument details. Macro, mcp and skills register via `mobilerun.cli` entry points. The optional `agent` group requires `mobilerun-agents` and is not indexed here.
 
 ⚠ means a command can change local or remote state, destroy data, incur charges or consume credits. Unmarked does not guarantee read-only or free behavior; check help and billing policy. `number create`, `mailbox create` and `proxy buy` can purchase; `number bind` and `proxy bind` attach existing resources rather than purchase. Task execution can consume credits. `--billing no_commerce` is not a general read-only guard. `--yes` applies only where offered.
 
@@ -148,19 +148,6 @@ Reflects the Mobilerun 0.7.4 CLI. Deprecated top-level and device aliases are un
 | `mobilerun proxy list` | — | --json, --billing |  List Connect proxies. |
 | `mobilerun proxy release` | PROXY_ID... | --yes, --json, --billing | ⚠ Release proxies and disconnect phones using them. |
 | `mobilerun proxy status` | PROXY_ID | --json, --billing |  Show status for PROXY_ID, the proxy ID. |
-
-## sandbox
-
-| Command | Arguments | Key flags | Purpose / risk |
-| --- | --- | --- | --- |
-| `mobilerun sandbox` | — | — | Deploy and run cloud functions. |
-| `mobilerun sandbox deploy` | FILE | --device, --device-free, --billing, --yes, --json | ⚠ Deploy a declaration; may incur charges. |
-| `mobilerun sandbox list` | — | --billing, --json | List cloud functions visible to the current credentials; listing does not establish ownership. |
-| `mobilerun sandbox fire` | NAME | --input, --input-file, --billing, --yes, --json | ⚠ Invoke an endpoint and return its invocation ID without waiting. |
-| `mobilerun sandbox runs` | NAME | --limit, --billing, --json | List recent runs (default limit: 10). |
-| `mobilerun sandbox enable` | NAME... | --billing, --yes, --json | ⚠ Enable owned flows; future runs may incur charges. |
-| `mobilerun sandbox disable` | NAME... | --billing, --yes, --json | ⚠ Disable owned flows. |
-| `mobilerun sandbox path` | — | --json | Show the local sandbox store path. |
 
 ## skills
 

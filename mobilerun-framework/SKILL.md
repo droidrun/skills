@@ -5,15 +5,15 @@ description: Use when writing Python against mobilerun, using its CLI, controlli
 
 # Mobilerun framework
 
-Mobilerun is a Python framework for mobile device control, deterministic macros, sandbox cloud functions and coding-agent integration. LLM execution is in the separate `mobilerun-agents` package. A device performs actions and exposes cached state snapshots; a state provider fetches observations. An operator executes instructions against the device. Independently owned credentials, numbers, mailboxes and proxies bind as extensions. Recording wrappers capture actions for guarded macro replay.
+Mobilerun is a Python framework for mobile device control, deterministic macros and coding-agent integration. LLM execution is in the separate `mobilerun-agents` package. A device performs actions and exposes cached state snapshots; a state provider fetches observations. An operator executes instructions against the device. Independently owned credentials, numbers, mailboxes and proxies bind as extensions. Recording wrappers capture actions for guarded macro replay.
 
 ## Architecture
 
-Shared `models`, `core`, `clients`, `config`, `utils`, `errors` and `logs` support independent `macro`, `sandbox` and `skills` features. Shared packages must not import features; features must not import each other or agents. The root CLI registers features. Cloud SDK calls belong in `clients/cloud`. See the reference links below for boundaries and package roles.
+Shared `models`, `core`, `clients`, `config`, `utils`, `errors` and `logs` support independent `macro` and `skills` features. Shared packages must not import features; features must not import each other or agents. The root CLI registers features. Cloud SDK calls belong in `clients/cloud`. See the reference links below for boundaries and package roles.
 
 ## Install
 
-Python 3.11–3.13: `pip install mobilerun`. Sandbox APIs require `pip install 'mobilerun[sandbox]'`. Development extra: `pip install 'mobilerun[dev]'`. For LLM operators and agent commands, install both local checkouts together: `uv pip install --python <venv>/bin/python -e <mobilerun> -e <mobilerun-agents checkout>`. This resolves both editable distributions in the same environment and prevents dependency resolution from replacing the local framework; LLM use can consume tokens. The base package defines no agent extra.
+Python 3.11–3.13: `pip install mobilerun`. Development extra: `pip install 'mobilerun[dev]'`. For LLM operators and agent commands, install both local checkouts together: `uv pip install --python <venv>/bin/python -e <mobilerun> -e <mobilerun-agents checkout>`. This resolves both editable distributions in the same environment and prevents dependency resolution from replacing the local framework; LLM use can consume tokens. The base package defines no agent extra.
 
 ## Python quick start
 
@@ -51,8 +51,7 @@ Context exit closes the handle. Existing cloud IDs are not automatically termina
 | Inspect screen | `mobilerun device screen ui --help` |
 | Replay a macro | `mobilerun macro replay macro.json emulator-5554` |
 | Find the macro directory | `mobilerun macro path --json` |
-| Inspect sandbox deployments | `mobilerun sandbox list --billing no_commerce` |
-| Send function results to my server | `mobilerun webhook register`, then set `@cloud("name", webhook="ENDPOINT_ID")`; see [webhooks](references/webhooks.md) |
+| Manage webhook endpoints | `mobilerun webhook --help`; see [webhooks](references/webhooks.md) |
 | Discover skills | `mobilerun skills list` |
 | Manage MCP connection | `mobilerun mcp --help` |
 | Cloud authentication | `mobilerun account --help` |
@@ -74,8 +73,6 @@ Cloud resources and tasks can cost money; agent execution can consume LLM tokens
 - Assuming an existing cloud device is owned by your context. Close the handle; do not terminate a borrowed resource.
 - Calling `asyncio.sleep()` during a recording, or reading snapshot fields directly from the state controller. Use `device.wait()` and `await device.state.refresh()`.
 - Passing local credentials to cloud tasks, or assuming `no_commerce` protects against all destructive operations.
-- Assuming `@cloud` deploys on import. Ordinary calls run locally; deploy, fire and enable can incur charges even without a phone.
-- Passing a URL to `@cloud` or omitting the name. Use `@cloud("name", webhook="ENDPOINT_ID")` with the registered endpoint UUID.
 - Importing agents from shared framework packages.
 
 ## Contracts agents get wrong
@@ -108,8 +105,7 @@ Cloud resources and tasks can cost money; agent execution can consume LLM tokens
 - [Devices and state](references/python-api.md) — Read when: connecting devices, inspecting state, using pools or managing apps and files.
 - [Device operations](references/device-operations.md) — Read when: changing device settings, gestures, screenshots, apps, files or checking backend limits.
 - [Operators and macros](references/operators-and-macros.md) — Read when: executing instructions, recording actions or replaying guarded macros.
-- [Sandbox cloud functions](references/sandbox.md) — Read when: deploying `@cloud` endpoints or schedules, invoking remotely, inspecting runs or managing owned flows.
-- [Webhooks](references/webhooks.md) — Read when: sending sandbox results to a server, managing webhook endpoints or verifying signed deliveries.
+- [Webhooks](references/webhooks.md) — Read when: managing webhook endpoints or verifying signed deliveries.
 - [Resources and billing](references/resources-and-billing.md) — Read when: using cloud vaults, numbers, mailboxes or billing guards.
 - [Proxies](references/proxies.md) — Read when: creating, binding or switching cloud and local proxies.
 - [Payments](references/payments.md) — Read when: handling checkout, payment approval or pending-resource cleanup.

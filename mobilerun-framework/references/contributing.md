@@ -24,7 +24,7 @@ Use current `mobilerun` imports; there is no legacy import compatibility layer. 
 | Feature CLI, errors, models and settings | Inside the feature package |
 | Device errors | `mobilerun/errors/device.py` |
 | Macro errors | `mobilerun/macro/errors.py` |
-| Proxy commands | `mobilerun/cli/proxy/` |
+| Proxy commands | `mobilerun/cli/proxy.py` |
 | Skills commands | `mobilerun/skills/cli/` |
 
 Features may import shared code, core and clients; core may import clients; clients never import core or the root package; shared code never imports features.

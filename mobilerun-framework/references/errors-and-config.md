@@ -14,7 +14,6 @@ Import shared exceptions from `mobilerun.errors`. `MobilerunError` is the common
 | Credentials | `CredentialError`: `CredentialReadError`, `CredentialNotFoundError`, `CredentialFieldNotFound`, `CredentialFormatError`, `LocalCredentialsNotAllowed`, `InvalidAPIKeyError`, `PlaceholderError` | Fix the provider or stored identifiers; cloud tasks require vault references, not local values. |
 | Operator | `OperatorError`: `OperatorNotAvailable`, `OperatorNotSupported` | Choose an operator that supports the operation and device. `ExpectationFailed` and `ExpectationInconclusive` are `DeviceError` subclasses. |
 | Macro | `MacroError` and `MacroMismatch` from `mobilerun.macro.errors` | Stop on divergence, inspect `player.last_divergence`, reset the screen or rerecord. Never silently invoke an agent. |
-| Sandbox | `SandboxError` and its subclasses from `mobilerun.sandbox.errors` | Distinguish declaration, packaging, consent, deployment and run errors. `SandboxDeploymentError.receipt` may record partially created resources; a `SandboxRunTimeout` does not cancel the run. |
 | Other | `ConfigError`, `AgentError` | Correct config or consult the optional agent package. |
 
 ### Exported exception hierarchy
@@ -76,7 +75,7 @@ All names below import from `mobilerun.errors`. `—` means no additional named 
 | `PaymentRequired` | `BillingError` | Checkout pending; `checkout`, `resource`, `resource_id`, `payment_url`, `checkout_expires_at`; see [payments](payments.md). |
 | `ProxyNotActive` | `CloudError` | No active proxy after switch; inherited diagnostics; reconcile proxy state. |
 
-Feature exception bases and subclasses live in `mobilerun.macro.errors` and `mobilerun.sandbox.errors`, not `mobilerun.errors`.
+Feature exception bases and subclasses live in `mobilerun.macro.errors`, not `mobilerun.errors`.
 
 ## Environment and precedence
 
@@ -108,12 +107,11 @@ Shared `get_settings()` and package settings read fresh, case-sensitive environm
 | `MOBILERUN_MODEL_SCREENSHOT_MAX_SIDE` | 2048 | Fallback model screenshot maximum side; resize policy may select dimensions. |
 | `MOBILERUN_MACRO_DELAY`, `MOBILERUN_MACRO_STATE_TIMEOUT`, `MOBILERUN_MACRO_STATE_THRESHOLD`, `MOBILERUN_MACRO_POLL_INTERVAL` | 1, 5, 0.85, 0.5 | Macro replay defaults; explicit `MacroPlayer` options win. Times are seconds. |
 | `MOBILERUN_MACRO_DIRECTORY` | `<MOBILERUN_USER_CONFIG_DIR>/macros` | Default macro-list directory; explicit CLI directory wins. Empty uses the default. |
-| `MOBILERUN_SANDBOX_DIRECTORY` | `<MOBILERUN_USER_CONFIG_DIR>/sandbox` | Local sandbox receipts and flow documents; empty uses the default. |
 | `MOBILERUN_MCP_URL`, `MOBILERUN_MCP_SERVER_NAME` | `https://cloud.mobilerun.ai/api/mcp`, `mobilerun` | MCP connection URL and server key. |
 
 `ConfigLoader.load()` resolves explicit path, existing `MOBILERUN_CONFIG`, user config, then package defaults. Loading may create or migrate files and write a backup. `DeviceConfig.device_id` defaults to `auto`; this config is distinct from an explicit device constructor argument and cloud creation behavior. See [device lifecycle](python-api.md#connect-and-close) before constructing a cloud device.
 
-`mobilerun macro path --json`, `mobilerun sandbox path --json`, and `mobilerun credentials path --json` report the expanded absolute `path`, `exists`, and `source` (`env` or `default`) without creating the store.
+`mobilerun macro path --json` and `mobilerun credentials path --json` report the expanded absolute `path`, `exists`, and `source` (`env` or `default`) without creating the store.
 
 ## Shared models
 

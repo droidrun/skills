@@ -45,12 +45,12 @@ Include these instructions in the goal as applicable:
 
 ## Verify before reporting
 
-For possible card exposure, follow **Payment handoff** in the `mobile-tasks` task guidance before fetching a summary or evidence.
+Before fetching summaries or evidence, apply **Payment handoff** in the `mobile-tasks` task guidance. If it says to skip evidence, stop here; do not capture or request a screenshot, including through Cloud.
 
 Review task output from `get_task_summary` and captured evidence from `get_task_media_screenshot` where exposed. Otherwise, link [Cloud Activity](https://cloud.mobilerun.ai/activity) for available task screenshots. Match evidence to the listing and source labels before reporting a value. Mark fields unverified when evidence is missing or inconclusive. A later live capture cannot verify a screen the task already left. Do not copy raw media URLs or unreviewed screenshots into reports.
 
 ## Oversize live screenshots
 
-Use `get_device_screenshot({deviceId})` only under the `mobile-tasks` manual-action rules. It returns an inline PNG and fails above 256 KiB. If the evidence screen is still visible, direct the user to Cloud **Devices** → **View stream** → **Take screenshot**. Find saved captures under **Devices** → **Manage device** → **Media** → **Screenshots**.
+Use the following options only if the [payment check above](#verify-before-reporting) permits evidence. If `get_device_screenshot({deviceId})` is available, use it only under the `mobile-tasks` manual-action rules. It returns an inline PNG and fails above 256 KiB. If the evidence screen is still visible but the tool is unavailable or the capture is too large, direct the user to Cloud **Devices** → **View stream** → **Take screenshot**. Find saved captures under **Devices** → **Manage device** → **Media** → **Screenshots**.
 
 Load the `mobile-tasks` skill by name for task execution and when to use direct device controls.

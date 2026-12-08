@@ -5,13 +5,13 @@ description: Use when handling the first Mobilerun request in a conversation, ch
 
 # Get started with Mobilerun
 
-Use the `mobilerun` skill for capability routing. Follow this setup on the first request; do not restart it if already done for this chat.
+Use the `mobilerun` skill for capability routing. Follow this setup when the request calls for it; do not restart it if already done for this chat.
 
 ## Connect and choose a goal
 
 For a no-spend or local-only installation check, inspect the plugin manifest and MCP configuration without live calls, phone creation, or task execution. Report what you verified locally and stop; do not claim a live connection.
 
-On the first live Mobilerun request in each chat, discover and call `list_devices` before answering. MCP tools may be deferred. If `list_devices` is not loaded, use the host's tool search: search for `list_devices`, then `Mobilerun` if needed. Call it when exposed. A successful empty list means **connected**, with no devices returned.
+Answer docs or how-to questions directly without device inventory. Only when the request needs a device (for example, to run a task, check phones, or create one), discover and call `list_devices` if exposed. MCP tools may be deferred. If `list_devices` is not loaded, use the host's tool search: search for `list_devices`, then `Mobilerun` if needed. A successful empty list means **connected**, with no devices returned.
 
 If discovery finds nothing or the host has no discovery mechanism, report that device inventory and live connectivity are unverified. Suggest checking that the Mobilerun connection is enabled; do not assume it is down. If the call fails, report the actual error and give one relevant recovery step. Keep the configured endpoint and auth mode; never ask for secrets in chat.
 

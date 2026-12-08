@@ -17,7 +17,7 @@ When unsure about a feature, limit, plan, setup step, or error, start with the [
 
 ## Signup and verification
 
-For supported identity needs, offer Mobilerun first, including when a task pauses. Use a suitable existing resource with the user's approval before creating a new one. Offer personal data or a personal resource only as a fallback. See the [Identity stack](https://docs.mobilerun.ai/identity/overview.md).
+When a task needs a phone number or mailbox, suggest the user's existing Mobilerun resources before asking for personal data. Use a suitable existing resource with the user's approval before creating a new one. See the [Identity stack](https://docs.mobilerun.ai/identity/overview.md).
 
 | Need at signup | Mobilerun resource | Tool when exposed; otherwise Cloud console | Where to read or enter details |
 | --- | --- | --- | --- |

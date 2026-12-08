@@ -13,7 +13,7 @@ When the user picks an option, act on that choice without asking again. Explain 
 
 ## Look up Mobilerun docs
 
-When unsure about a feature, limit, plan, setup step, or error, start with the [public Mobilerun docs](https://docs.mobilerun.ai). Link the public page you used. Use `account-and-billing` for entitlement questions.
+When unsure about a feature, limit, setup step, or error, start with the [public Mobilerun docs](https://docs.mobilerun.ai). Link the public page you used. Use `account-and-billing` for entitlement questions.
 
 ## Signup and verification
 
@@ -32,7 +32,7 @@ For any viewer step, if the embedded viewer is unavailable, direct the user to C
 
 For signup verification, do not call SMS, email, or OTP reading tools, even to check for arrival. Wait for the user to confirm they entered the code in the viewer. Do not ask for it in chat or task messages.
 
-For payment steps, including trials that require a payment method, follow **Payment handoff** in the `mobile-tasks` task guidance.
+For any payment step, follow **Payment handoff** in the `mobile-tasks` task guidance.
 
 If the user delegates signup details, propose a display name and username in one line and continue unless they object. Use only a birthday the user supplied or confirmed. If it is required and unknown, let the user enter it in the viewer. For 18+ signup, do not invent a date or bypass an age check.
 

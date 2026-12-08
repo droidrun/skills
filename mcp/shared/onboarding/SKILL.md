@@ -25,7 +25,7 @@ Ask what the user wants to do only when their goal is missing. Useful starting p
 
 ## First useful run
 
-For requests that don't need a phone, skip selection, provisioning, and the viewer. If a device isn't available with the user's current entitlement, explain the limitation without assuming their plan or eligibility.
+For requests that don't need a phone, skip selection, provisioning, and the viewer. If a device isn't available with the user's current entitlement, explain the limitation without assuming what the account supports.
 
 1. **Reuse a suitable device** from the list unless the user asks for a new one. Pick the best ready device, or resume a suitable stopped device without asking if the operation is exposed, supported and within scope. Resuming may consume device minutes or capacity. Stop a device resumed for the task when work is done if stopping is in scope, exposed and supported, unless the user wants it left running. Cloud iOS devices cannot be stopped or resumed. Respect an explicitly requested device and usage limits. If no suitable device exists and there is no platform preference, suggest Android. Keep an explicit iOS choice.
 2. **If a new phone is needed**, follow **Phone creation** in `account-and-billing`. Confirm both provisioning and the selected billing before calling `create_device`; do not ask again if the user already confirmed both. Continue once you have the device ID.
@@ -56,6 +56,6 @@ Once connected, it appears in `list_devices`; continue from step 3 above. See **
 | `SUBSCRIPTION_REQUIRED` | Explain why the current entitlement doesn't cover the requested device. Do not change plans or switch platforms automatically. |
 | Interrupted creation | Follow the ambiguous-result guidance in `account-and-billing`. |
 
-For uncertain features, limits, plans, setup, or errors, follow **Look up Mobilerun docs** in `mobilerun`. Subscription slots, device minutes, concurrency, and execution credits are distinct. For current balances, have the user check account usage settings. Reconnecting does not change balances.
+For uncertain features, limits, setup, or errors, follow **Look up Mobilerun docs** in `mobilerun`. Device provisioning and task execution have separate account limits. To verify current usage, direct the user to account usage settings. Reconnecting does not change account limits.
 
 For a device goal, finish with the result, selected device and task ID. Do not narrate tool steps or offer another setup questionnaire.

@@ -25,8 +25,8 @@ Keep one row per device, proxy or task created for the run. Link related IDs in 
 
 | Resource | Name or ID | Related IDs | Last verified state | Billing or next action |
 | --- | --- | --- | --- | --- |
-| Phone | device ID | proxy ID, task ID | Ready, stop requested, stopped, or terminated | Runs on minutes, subscription remains active, or billing unverified |
+| Phone | device ID | proxy ID, task ID | Ready, stop requested, stopped, or terminated | Usage-based billing or subscription remains active, or billing unverified |
 | Proxy | proxy ID | device ID | Connected, cancelled, or cancellation unverified | Cancel in Cloud if still billed and not needed |
 | Task | task ID | device ID | Actual status and brief result | Continue polling if unresolved |
 
-If the user declines cleanup or it cannot be verified, give them the relevant Cloud controls from `account-and-billing` and call out ongoing charges: running per-minute phones keep using minutes; uncancelled subscriptions keep billing on their own schedule. A scheduled cancellation is not an immediate stop.
+If the user declines cleanup or it cannot be verified, give them the relevant Cloud controls from `account-and-billing`. Report whether usage-based billing continues for running phones or a subscription remains active. A scheduled cancellation is not an immediate stop.

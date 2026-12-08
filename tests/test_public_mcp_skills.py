@@ -185,12 +185,12 @@ class PublicMcpSkillsTest(unittest.TestCase):
 
     def test_copyable_task_goal_includes_payment_handoff(self):
         tasks = self.read(MCP_SKILLS / 'mobile-tasks/references/tasks.md')
-        handoff = re.search(r'(?m)^> (Pause before .+)$', tasks)
+        handoff = re.search(r'(?m)^> (Stop before .+)$', tasks)
         self.assertIsNotNone(handoff, 'Missing the payment handoff instruction')
-        self.assertRegex(handoff[1], r'(?i)pause before[^.]*payment')
+        self.assertRegex(handoff[1], r'(?i)stop before[^.]*purchase[^.]*payment[^.]*subscription')
         self.assertRegex(handoff[1], r'(?i)never[^.]*capture[^.]*card data')
         self.assertRegex(handoff[1], r'(?i)no screenshots or UI state')
-        self.assertRegex(handoff[1], r'(?i)resume only after[^.]*payment screen is closed')
+        self.assertRegex(handoff[1], r'(?i)saved-card approval is decided only by the user')
         example = tasks.split('## Example\n', 1)[1]
         goal = re.search(r'`run_task\(\{[^\n]*?task: "([^"]+)"', example)
         self.assertIsNotNone(goal, 'Missing the copyable task goal')
@@ -199,13 +199,24 @@ class PublicMcpSkillsTest(unittest.TestCase):
     def test_payment_handoff_requires_metadata_only_status_and_skips_risky_artifacts(self):
         tasks = self.read(MCP_SKILLS / 'mobile-tasks/references/tasks.md')
         handoff = tasks.split('## Payment handoff\n', 1)[1].split('## Example\n', 1)[0]
-        self.assertRegex(handoff, r'(?i)confirm[^.]*paused[^.]*metadata-only')
+        self.assertRegex(handoff, r'`running`[^\n]*`pendingApproval\.kind`[^\n]*`payment_card`')
+        self.assertRegex(handoff, r'(?i)if the status tool does not expose `pendingApproval`[^\n]*`running`[^\n]*may be waiting[^\n]*stop reading')
+        self.assertNotIn('`paused`', handoff)
+        self.assertIn('[Cloud Activity](https://cloud.mobilerun.ai/activity) → the task', handoff)
+        self.assertRegex(handoff, r'expires after 5 minutes[^.]*`failed`')
+        self.assertIn('If a task that could reach payment ends `failed`, ask the user before retrying.', handoff)
         self.assertRegex(handoff, r'(?i)card exposure is possible or unknown[^.]*skip[^.]*summaries[^.]*evidence')
         self.assertRegex(handoff, r'(?i)if metadata-only status is unavailable[^.]*report[^.]*limit')
         self.assertRegex(tasks, r'(?i)if the pause reason is not visible[^.]*viewer[^.]*do not fetch a summary')
         polling = re.search(r'(?m)^3\. (.*)$', tasks)[1]
         self.assertRegex(polling, r'could reach payment.*\[Payment handoff\].*Poll `get_task_status`')
         self.assertRegex(handoff, r'(?i)if metadata-only status is unavailable[^.]*do not read[^.]*status[^.]*summar')
+
+    def test_identity_guidance_compares_existing_resources_to_personal_data(self):
+        _, body = self.frontmatter(MCP_SKILLS / 'mobilerun' / 'SKILL.md')
+        self.assertNotIn('offer Mobilerun first', body)
+        self.assertNotIn('Payment handoff** below', body)
+        self.assertRegex(body, r'existing Mobilerun resources before asking for personal data')
 
     def test_fleet_task_reads_defer_to_canonical_guidance(self):
         fleet = self.read(MCP_SKILLS / 'device-fleet/references/fleet-runbook.md')

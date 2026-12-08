@@ -126,7 +126,7 @@ Cloud package matching normalizes dots to hyphens internally. The provider remem
 
 ### Low-level vault client boundary
 
-`mobilerun.clients.cloud.secrets` functions require an already managed `mobilerun_sdk.AsyncMobilerun` as the first argument and keyword `billing=Billing.NO_COMMERCE` or higher. Close the client you create. Unlike `CloudCredentials`, these functions do not implement provider cache or merge policy, and responses can contain secret values. Never log them. Cloud writes and deletes require authorization.
+`mobilerun.clients.cloud.resources.secrets` functions require an already managed `mobilerun_sdk.AsyncMobilerun` as the first argument and keyword `billing=Billing.NO_COMMERCE` or higher. Close the client you create. Unlike `CloudCredentials`, these functions do not implement provider cache or merge policy, and responses can contain secret values. Never log them. Cloud writes and deletes require authorization.
 
 | Function (after `client`) | Result / effect |
 | --- | --- |

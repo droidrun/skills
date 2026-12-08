@@ -172,17 +172,17 @@ A schema-v2 document has `macro_schema_version: "2.0"`, `actions: [...]`, and op
 
 ## Low-level cloud tasks and inputs
 
-**Cloud tasks consume credits and can change a device.** Use only with approval; use `cloud_client` and close its caller-owned client as described in [architecture](architecture.md#low-level-cloud-and-auth). `mobilerun.clients.cloud.tasks` accepts that SDK client and keyword-only `billing`:
+**Cloud tasks consume credits and can change a device.** Use only with approval; use `cloud_client` and close its caller-owned client as described in [architecture](architecture.md#low-level-cloud-and-auth). `mobilerun.clients.cloud.resources.tasks` accepts that SDK client and keyword-only `billing`:
 
 | Operation | Contract |
 | --- | --- |
-| `await run(client, device_id=..., task=..., billing=...)` | Starts task, returns SDK `TaskRunResponse` with `id`; requires `included`. Optional SDK run parameters include `max_steps`, `output_schema`, `credentials`, `vision`, `recording_enabled`, `execution_timeout`. |
+| `await run(client, device_id=..., task=..., billing=...)` | `Tasks.run` (mobilerun.clients.cloud.resources.tasks) starts task, returns SDK `TaskRunResponse` with `id`; requires `paid`. Optional SDK run parameters include `max_steps`, `output_schema`, `credentials`, `vision`, `recording_enabled`, `execution_timeout`. |
 | `progress(client, task_id, billing=...)` | Async iterator of raw SSE lines, not parsed task objects. |
 | `await status(client, task_id, billing=...)` | SDK status response; terminal statuses include `completed`, `failed`, `cancelled`. |
 | `await stop(client, task_id, billing=...)` | Cancels a running task; mutates remote state. Only stop authorized tasks. |
 | `await trajectory(client, task_id, billing=...)` | SDK trajectory response; may contain sensitive screen/action data. |
 | `await screenshots(client, task_id, billing=..., **request_options)` | SDK screenshot-list response; request options include `timeout`, `extra_headers`, `extra_query`, `extra_body`. Images can be sensitive. |
-| `await run_task(client, device_id=..., task=..., billing=..., output=None, max_steps=None, timeout=None, poll_interval=None, on_task_started=None, credentials=None)` | Starts, streams and polls to terminal state, returning `ExecutionResult` including task ID; requires `included`. On timeout, cancellation or other error it attempts to stop the task; cleanup is best effort. |
+| `await run_task(client, device_id=..., task=..., billing=..., output=None, max_steps=None, timeout=None, poll_interval=None, on_task_started=None, credentials=None)` | Starts, streams and polls to terminal state, returning `ExecutionResult` including task ID; task execution uses `Tasks.run` (mobilerun.clients.cloud.resources.tasks), which requires `paid`. On timeout, cancellation or other error it attempts to stop the task; cleanup is best effort. |
 
 The other five operations use `no_commerce`, which is not read-only: `stop` still mutates. API/transport failures are mapped where implemented. Treat progress, trajectory and screenshots as sensitive; do not log blindly.
 

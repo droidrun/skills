@@ -42,7 +42,7 @@ the phone does not terminate it or release proxy capacity.
 Use the following functions from `mobilerun.core.proxy` for credential-free
 account results. These are separate from `phone.proxy_status()`, which
 describes the current binding. For raw SDK responses and individual pages, use
-the bound `Proxies` adapter from `mobilerun.clients.cloud.proxies` and call
+the bound `Proxies` adapter from `mobilerun.clients.cloud.resources.proxies` and call
 its `list`, `retrieve`, `buy` or `cancel` method.
 
 | Operation | Effect |

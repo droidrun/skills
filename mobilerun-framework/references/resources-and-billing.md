@@ -121,7 +121,7 @@ Constructors accept ID, `billing`, `plan`, `label`, `keep`, `on_checkout`, `chec
 
 ### Low-level number and mailbox operations
 
-Import modules from `mobilerun.clients.cloud`. Calls require keyword `billing=Billing.NO_COMMERCE` or higher; creation requires `INCLUDED`, or `PAID` for rent. They accept `client=AsyncMobilerun` or `api_key`/`base_url`; caller-owned clients must be closed by the caller. Return types are SDK models, not extension handles. Create can trigger checkout and charges; delete is destructive; SMS may incur charges.
+Import resource modules from `mobilerun.clients.cloud.resources`. The transport client and device-flow helpers live under `mobilerun.clients.cloud.transport`; billing policy and operation minimums live under `mobilerun.clients.cloud.billing`. Each resource method accepts a per-call `billing=` override, and the minimum billing level for each operation is listed in `mobilerun.clients.cloud.billing.operations`. Calls require keyword `billing=Billing.NO_COMMERCE` or higher; creation requires `INCLUDED`, or `PAID` for rent. They accept `client=AsyncMobilerun` or `api_key`/`base_url`; caller-owned clients must be closed by the caller. Return types are SDK models, not extension handles. Create can trigger checkout and charges; delete is destructive; SMS may incur charges.
 
 | Module | Async functions and results |
 | --- | --- |

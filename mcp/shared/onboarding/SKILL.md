@@ -25,10 +25,10 @@ Ask what the user wants to do only when their goal is missing. Useful starting p
 
 ## First useful run
 
-For requests that don't need a phone, skip selection, provisioning, and the viewer. If the user is new, use **What you can create on each plan** in `account-and-billing`. If their plan is unknown, explain the options without claiming to know their eligibility.
+For requests that don't need a phone, skip selection, provisioning, and the viewer. If a device isn't available with the user's current entitlement, explain the limitation without assuming their plan or eligibility.
 
-1. **Reuse a suitable device** from the list unless the user asks for a new one. Pick the best ready device, or resume a suitable stopped device without asking if the operation is exposed, supported and within scope. Resuming may consume device minutes or capacity. Stop a device resumed for the task when work is done if stopping is in scope, exposed and supported, unless the user wants it left running. Cloud iOS devices cannot be stopped or resumed. Respect an explicitly requested device and spending limits. If no suitable device exists and there is no platform preference, suggest Android. Keep an explicit iOS choice.
-2. **If the user requested a new phone**, use the MCP creation flow in `account-and-billing` without asking again: `create_device` with the `billing` chosen there and `confirm: true`. If no phone is suitable and creation wasn't requested, ask once before creating. Continue once you have the device ID.
+1. **Reuse a suitable device** from the list unless the user asks for a new one. Pick the best ready device, or resume a suitable stopped device without asking if the operation is exposed, supported and within scope. Resuming may consume device minutes or capacity. Stop a device resumed for the task when work is done if stopping is in scope, exposed and supported, unless the user wants it left running. Cloud iOS devices cannot be stopped or resumed. Respect an explicitly requested device and usage limits. If no suitable device exists and there is no platform preference, suggest Android. Keep an explicit iOS choice.
+2. **If a new phone is needed**, follow **Phone creation** in `account-and-billing`. Confirm both provisioning and the selected billing before calling `create_device`; do not ask again if the user already confirmed both. Continue once you have the device ID.
 3. **Wait for readiness.** Keep the device ID and follow **Wait for readiness** in the `mobile-tasks` device-controls reference. Do not create a replacement without approval.
 4. **Open the viewer yourself.** When the phone is ready, call `open_device_stream({deviceId})` before the first task or direct action if exposed and not already open. Open it at most once per device per chat unless the user asks to reopen it. On a device switch, apply this step to the new device without reopening a viewer already opened in this chat. If the tool is missing or the viewer is unavailable, do not loop; offer [Devices → View stream](https://cloud.mobilerun.ai/devices) when the user needs it.
 5. **Do the user's work.** Load the `mobile-tasks` skill for on-device goals. Continue without a setup questionnaire when the goal is clear.
@@ -44,7 +44,7 @@ For their own phone, do not call `create_device`; it creates cloud phones. The u
 - **Android:** install the Portal app and follow the [Android guide](https://docs.mobilerun.ai/guides/connect-android).
 - **iPhone:** follow the [iPhone guide](https://docs.mobilerun.ai/guides/connect-iphone).
 
-Once connected, it appears in `list_devices`; continue from step 3 above. Mention the free Personal Phone slot from **Device slots** in `account-and-billing`.
+Once connected, it appears in `list_devices`; continue from step 3 above. See **Device slots** in `account-and-billing` for Personal Phone eligibility.
 
 ## Account and connection recovery
 
@@ -53,9 +53,9 @@ Once connected, it appears in `list_devices`; continue from step 3 above. Mentio
 | Authentication expired / unauthenticated | Recover using the configured auth mode above. |
 | Permission denied / 403, `PAYMENT_REQUIRED` / 402, or quota error | Follow the error guidance in `account-and-billing`. |
 | `DEVICE_TYPE_UNAVAILABLE` / 422 | Explain the unavailable type. Offer Android for a first phone with no platform preference; never switch an explicit platform choice without agreement. |
-| `SUBSCRIPTION_REQUIRED` | Explain the requested device's plan requirement. Ask before changing platform or plan. |
+| `SUBSCRIPTION_REQUIRED` | Explain why the current entitlement doesn't cover the requested device. Do not change plans or switch platforms automatically. |
 | Interrupted creation | Follow the ambiguous-result guidance in `account-and-billing`. |
 
-For uncertain features, limits, plans, setup, or errors, follow **Look up Mobilerun docs** in `mobilerun`. Subscription slots, device minutes, concurrency, and execution credits are distinct; don't assume an upgrade is required. For current balances, have the user check account usage settings. Reconnecting does not change balances.
+For uncertain features, limits, plans, setup, or errors, follow **Look up Mobilerun docs** in `mobilerun`. Subscription slots, device minutes, concurrency, and execution credits are distinct. For current balances, have the user check account usage settings. Reconnecting does not change balances.
 
 For a device goal, finish with the result, selected device and task ID. Do not narrate tool steps or offer another setup questionnaire.

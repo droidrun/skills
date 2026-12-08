@@ -8,9 +8,11 @@ For the pilot, follow **App installation** in the `mobile-tasks` device-controls
 
 ## Verify the region and proxy separately
 
-Use **Phone or task in a country** in `mobilerun` for proxy selection, attachment, and verification. If device country is a separate requirement, verify it with `list_devices` when available; the create request alone is not proof of region. Where needed, check language and timezone with `configure_device_get_language` and `configure_device_get_timezone`. If a proxy purchase is uncertain, have the user check Cloud before retrying.
+Use **Phone or task in a country** in `mobilerun` for proxy selection, attachment, and verification. If device country is a separate requirement, verify it with `list_devices` when available; the create request alone is not proof of region. Where needed, check language and timezone with `configure_device_get_language` and `configure_device_get_timezone`.
 
 ## Tasks and lagging status
+
+For payment pauses or possible card exposure, follow **Payment handoff** in the `mobile-tasks` task guidance before reading status, summaries, or evidence.
 
 - Follow `mobile-tasks` for bounded task instructions. Submit `run_task` once per device and record the returned task ID. On an uncertain submission, inspect device-scoped `list_tasks({deviceId})` and check matching task IDs with `get_task_status({taskId})`; do not resubmit while the first attempt could exist.
 - Expect `queued` and `created` before execution. They may reflect limited concurrency; status alone does not establish why a task is waiting. Poll existing IDs in rounds with increasing intervals (for example 5, 10, then 20 seconds, capped at 30), within the host's time budget. Hold the next batch if tasks are piling up. Stop polling on `paused` and surface it to the user. Do not equate observed app changes or agent output with a terminal status; status may lag. At `completed`, `failed` or `cancelled`, fetch `get_task_summary({taskId})` if exposed. If polling ends first, report the last verified status and ID.

@@ -45,6 +45,8 @@ Include these instructions in the goal as applicable:
 
 ## Verify before reporting
 
+For possible card exposure, follow **Payment handoff** in the `mobile-tasks` task guidance before fetching a summary or evidence.
+
 Review task output from `get_task_summary` and captured evidence from `get_task_media_screenshot` where exposed. Otherwise, link [Cloud Activity](https://cloud.mobilerun.ai/activity) for available task screenshots. Match evidence to the listing and source labels before reporting a value. Mark fields unverified when evidence is missing or inconclusive. A later live capture cannot verify a screen the task already left. Do not copy raw media URLs or unreviewed screenshots into reports.
 
 ## Oversize live screenshots

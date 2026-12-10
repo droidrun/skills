@@ -1,6 +1,6 @@
 # CLI
 
-Run `mobilerun COMMAND --help` for current arguments and confirmations. Explicit device selection wins over the saved default, then discovery. `mobilerun device set-default` saves a default and `device unset-default` clears it. `device list` and `device setup` need ADB on `PATH` for local Android; on macOS Android Studio commonly installs it in `~/Library/Android/sdk/platform-tools`.
+Run `mobilerun COMMAND --help` for current arguments and confirmations. Device selection uses an explicit device first, then `ANDROID_SERIAL` when the kind is unspecified or Android, then the saved default, then discovery. `mobilerun device set-default` saves a default and `device unset-default` clears it. `device list` and `device setup` need ADB on `PATH` for local Android; on macOS Android Studio commonly installs it in `~/Library/Android/sdk/platform-tools`.
 
 Common commands: `device list`, `device setup DEVICE`, `device input tap 200 200 DEVICE`, `device screen ui`, `macro list`, `macro replay`, `proxy countries`, `workspace current`, `webhook --help`, `credentials --help` and `account --help`.
 

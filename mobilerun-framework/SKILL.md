@@ -29,7 +29,7 @@ Local Android needs ADB and Portal. Cloud actions and LLM calls can incur charge
 - API key scope determines cloud access. Number and mailbox creation accept `billing_preference="included"`, `"included_only"`, or `"rent"`; omission uses the server default. `included` can rent. Client billing modes no longer exist.
 - Client validation checks IDs, unknown keys and basic types; API-owned limits and formats are server-validated. Surface the server's 400/422 reason. Core normalizes country case.
 - Pass extensions to operators explicitly; credentials used for typing need `device=phone`. Cloud tasks use cloud vault references, not local secret values.
-- Credential values use core `Secret`. Framework screen views and recordings can mask password fields and supplied credentials; direct core reads are not masked. See [credentials](references/credentials.md) for limitations.
+- Credential values use core `Secret`. Screen views and recordings are raw by default. Set `mask=True` on `ScreenProvider` or `ScreenRecording` independently to replace password and held credential values in UI tree text, descriptions and hints with `***` and black out those regions in screenshots. Pass credential providers in `extensions=`. Direct core reads are not masked. See [credentials](references/credentials.md) for limitations.
 - The framework emits no telemetry by itself. The agent add-on sends `run_started` (including the raw goal and settings), `app_visited`, and `run_finished`. Set `DO_NOT_TRACK=1` to opt out.
 
 ## CLI
@@ -37,6 +37,8 @@ Local Android needs ADB and Portal. Cloud actions and LLM calls can incur charge
 Use `mobilerun device list`, `device set-default`, `device unset-default`, `device setup`, `device input tap`, `device screen ui`, `macro replay`, `proxy countries`, and `workspace current`. `device cloud create --proxy PROXY_ID` creates a chargeable phone. Number and mailbox `--plan` use the three API values above. Run each command with `--help`; confirmation and ownership still matter. If local discovery or setup cannot find ADB, add Android SDK `platform-tools` to `PATH`.
 
 ## References
+
+- [Custom operators](references/custom-operators.md), [extensions](references/extensions.md), [plugins](references/plugins.md), [agent memory](references/agent-memory.md)
 
 - [Architecture](references/architecture.md), [Python devices](references/python-api.md), [device operations](references/device-operations.md)
 - [Operators and macros](references/operators-and-macros.md), [credentials](references/credentials.md), [resources](references/resources-and-billing.md)

@@ -13,7 +13,7 @@ finally:
     await vault.close()
 ```
 
-`type_secret(name, *, package=None, field=None, unscoped=False)` uses core's protected action; hooks see `***`, not the value. It requires a focused editable field; provider calls report failures as `ToolInvocationError`. Pass `package` or `unscoped=True` to disambiguate. Operators take `extensions=[vault]`; the caller owns the provider and closes it. A recorder passed `extensions=[vault]` automatically records the canonical `vault.type_secret` call with references, not values. Supply the vault bound to the replay device to the player or operator; a missing extension raises `MacroMissingExtension` when reached.
+`type_secret(name, *, package=None, field=None, unscoped=False)` uses core's protected action; hooks see `***`, not the value. It requires a focused editable field and a device supporting `type_secret` (Android Portal only in core 2.0.0); provider calls report failures as `ToolInvocationError`. Empty credential fields are skipped. Pass `package` or `unscoped=True` to disambiguate. Operators take `extensions=[vault]`; the caller owns the provider and closes it. A recorder passed `extensions=[vault]` automatically records the canonical `vault.type_secret` call with references, not values. Supply the vault bound to the replay device to the player or operator; a missing extension raises `MacroMissingExtension` in preflight before any device action, unless a `run_step` handler is supplied. In that case the playback callable raises it at the step needing the extension.
 
 Tool compilation is synchronous. For a cloud vault, `await vault.list()` before compiling tools to populate the cached inventory. Re-list and recompile after vault changes.
 

@@ -35,13 +35,15 @@ polling rather than asserting no work happened. Page through history when needed
 
 After verified activation, a manual live run uses this route. It can also start
 a scheduled routine immediately. Custom payloads must match its input schema;
-scheduled routines use their stored inputs. This can fan out over bound devices.
+scheduled payload fields overlay stored inputs for this run, preserving other
+stored fields. Send `{}` to test stored inputs unchanged. This can fan out over bound devices.
 
 ```bash
 (
 set -euo pipefail
 . ./mobilerun-env.sh
-MANUAL_KEY=$(uuidgen)
+MANUAL_KEY=${MANUAL_KEY:-$(new_key)}
+printf 'MANUAL_KEY=%q\n' "$MANUAL_KEY" >> mobilerun-state.sh
 jq -n --slurpfile payload payload.json '{payload:$payload[0]}' > manual-body.json
 curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/run" -H @<(auth_header) \
   -H 'Content-Type: application/json' -H "Idempotency-Key: $MANUAL_KEY" \
@@ -49,6 +51,8 @@ curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/run" -H @<(auth_header) \
 jq '.data' manual-run.json
 EXECUTION_ID=$(jq -er '.data.executionIds[0]' manual-run.json)
 printf 'EXECUTION_ID=%q\n' "$EXECUTION_ID" >> mobilerun-state.sh
+printf 'unset MANUAL_KEY\n' >> mobilerun-state.sh
+unset MANUAL_KEY
 )
 ```
 
@@ -60,30 +64,32 @@ investigation, not a success report. Use Test run for disabled routine testing.
 1. Read health from `GET /flows/$FLOW_ID`: `.data.status`, `blockedAt`,
    `lastFailureCode`, and `consecutiveFailures`, alongside `enabled`. Check also
    exposes `.data.gates.blocked`. Health is `healthy`, `failing`, or `blocked`.
-   A blocked routine admits then skips new runs (`skipped`, "Flow is blocked"),
-   even if fire reports `enqueuedCount: 1`. Find the cause in the last `failed`
-   execution that started at or before `blockedAt`, rather than the latest
-   skipped run. Its `finishedAt` may fall just after the block was recorded.
-   Preserve that response before changing health. For a function step, read
+   A blocked routine is excluded at admission and creates no skipped execution.
+   Inspect fire's optional `blockedFlowCount` and routine health. Poll only
+   admitted executions. Find the cause in the last failed execution associated
+   with the block and preserve its details before changing health.
+   For a function step, read
    `stdout`, `stderr`, `errorCode`, and `errorText` from the execution's step body.
    Routine-started function runs are unavailable on the direct-run routes; their
    logs are retained only when the routine's log setting is on.
 2. Pause recurring work before changing it. Export its canonical document as
    a backup ([documents](documents.md)). Separate invalid inputs, stale/deleted
    function versions, device issues, missing connections, and capacity errors.
-   Check does not prove referenced functions or devices still exist.
+   Check validates referenced functions' owner access and version usability;
+   missing/not-ready functions are invalid and Test run is not ready. Check
+   does not execute steps or prove business success.
 3. Refresh live contracts, fix the smallest cause, show the change, validate,
    and replace while disabled. Never broaden permissions or purchase resources
    to conceal a failure. Treat authentication failures as a user action.
 4. Check and Test run again. Verification does not update live health; inspect
    the actual execution and require success before continuing.
-5. After the fixed document passes Test run: **unblock only if blocked**. If
-   unblocked, repeat Test run and wait for success, then activate with that
-   fresh execution ID. Unblocking changes the routine and can make the earlier
-   verification stale. Confirm `enabled: true` and `status: healthy` afterward;
-   activation does not clear a block. If unblocking returns `still_broken`, fix
-   the cause and re-test before trying again. On activation `verification_stale`,
-   repeat Check and Test run, then use the fresh execution ID.
+5. After the fixed document passes Test run, activate with that successful
+   verification execution ID. Fresh verified activation clears an existing block
+   atomically after bound-device existence checks. An unavailable device returns
+   `400 still_broken` and keeps the block: fix it, then Check and Test run again.
+   A block or graph change after verification began can return
+   `verification_stale`; repeat Check and Test run and use the fresh execution ID.
+   No separate unblock or second verification is needed before activation.
 
 Inspect repair history separately; automatic repair is conditional, not guaranteed:
 
@@ -95,23 +101,8 @@ curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/repairs" -H @<(auth_header) | jq
 )
 ```
 
-Only after fixing the cause and passing Test run, run this guarded unblock.
-If the routine is not blocked, it does nothing. Unblocking resets failure
-counters; never use it to make an unfixed `failing` routine look healthy.
-
-```bash
-(
-set -euo pipefail
-. ./mobilerun-env.sh
-curl --fail-with-body -sS "$BASE/flows/$FLOW_ID" -H @<(auth_header) > health-before-unblock.json
-if jq -e '.data.status == "blocked"' health-before-unblock.json > /dev/null; then
-  curl --fail-with-body -sS -X POST "$BASE/flows/$FLOW_ID/unblock" -H @<(auth_header) \
-    | jq '.data | {status,blockedAt}'
-fi
-)
-```
-
-Do not unblock repeatedly without fixing the cause. If an agent-managed routine
+Use verified activation above for repair; do not clear failure counters to make
+an unfixed routine look healthy. If an agent-managed routine
 needs a new deployed version, use its owner/agent workflow; do not force owner
 replacement. Report an unresolved error with its IDs and observed response.
 

@@ -2,8 +2,8 @@
 name: mobilerun-functions
 description: >
   Write, inspect, test, upload, version and run Mobilerun Serverless Functions;
-  inspect hosted results and logs, or use temporary sandboxes for commands and
-  shared files. Use mobilerun-routines for routine authoring, triggers, schedules,
+  inspect directly started function results and logs, or use temporary sandboxes for commands and
+  shared files. Use mobilerun-routines for routine authoring, step failures, schedules,
   batches and delivery; use mobilerun-cloud for direct phone UI control.
 metadata: { "openclaw": { "emoji": "⚡", "primaryEnv": "MOBILERUN_API_KEY", "requires": { "env": ["MOBILERUN_API_KEY"], "bins": ["curl", "jq", "python3"] } } }
 ---
@@ -20,8 +20,8 @@ Neither needs a phone unless the code uses one.
   runtime availability, permissions, limits, or prices.
 - Show the source, inputs, manifest and effects before uploading or running it.
   Existing explicit approval covers the agreed work; resolve missing choices first.
-- Functions and sandboxes consume function minutes, including sandbox idle time.
-  Obtain permission for that usage before running.
+- Functions and sandboxes use function minutes; obtain permission for that
+  usage before running. See [credits](https://docs.mobilerun.ai/credits).
 - Test runs execute real work, including external writes. Ask before anything
   that costs money or creates devices. Reuse existing authorized resources;
   never buy proxies, numbers, or eSIMs as part of testing.
@@ -33,16 +33,12 @@ Neither needs a phone unless the code uses one.
 
 ## Setup
 
-Base URL: `https://api.mobilerun.ai/v1`. Every request sends your API key as a Bearer
-token. Use an existing `MOBILERUN_API_KEY` environment value.
-If missing, direct the user to https://cloud.mobilerun.ai/api-keys and have them
-set it securely. Do not ask them to paste the key into chat.
-
-Run commands in Bash with `curl` and `jq`, in a private scratch directory for
-this task. Files can contain user data. Agent shells often lose variables and
-functions between calls. Write this setup once, then source it in **every**
-command. It stores no key value; the harness must supply `MOBILERUN_API_KEY`
-securely in each process. Saved IDs live in a separate private state file.
+Base URL: `https://api.mobilerun.ai/v1`; authenticate with the securely supplied
+`MOBILERUN_API_KEY` environment value. If missing, direct the user to
+https://cloud.mobilerun.ai/api-keys; never ask for the key in chat.
+Run Bash with `curl` and `jq` in one private scratch directory. Shell state may
+be lost between calls: write this setup once and source it in **every** command.
+It stores no key; the harness supplies the environment in each process.
 
 ```bash
 (
@@ -53,26 +49,31 @@ BASE=https://api.mobilerun.ai/v1
 umask 077
 : "${MOBILERUN_API_KEY:?Set MOBILERUN_API_KEY securely first}"
 auth_header() { printf 'Authorization: Bearer %s\n' "$MOBILERUN_API_KEY"; }
+new_key() {
+  local value
+  value=$(uuidgen 2>/dev/null || python3 -c 'import uuid; print(uuid.uuid4())')
+  [ -n "$value" ] || { printf 'Could not generate request key\n' >&2; return 1; }
+  printf '%s\n' "$value"
+}
 if [ -f ./mobilerun-state.sh ]; then . ./mobilerun-state.sh; fi
 ENV
 . ./mobilerun-env.sh
 )
 ```
 
-Each following Bash block runs as a separate script inside a subshell, sources
-that setup, and uses `set -euo pipefail` only inside that script. A failed check
-stops the block without ending a shell you keep using. Stay in the same private
-scratch directory and preserve response files. For an existing resource, set its
-actual ID and append it with `printf 'FLOW_ID=%q\n' "$FLOW_ID" >> mobilerun-state.sh`
-(or the corresponding ID name). Never save the API key in either file.
+Each following block is a separate subshell with `set -euo pipefail`; failure
+stops that block. Preserve response files privately. Save existing resource IDs
+with `printf 'FUNCTION_ID=%q\n' "$FUNCTION_ID" >> mobilerun-state.sh` (or its
+corresponding ID name). Never save the API key in either file.
+The header helper passes the key through a file descriptor, outside curl's
+arguments. Never enable shell tracing or curl verbose/trace output.
 
-The header helper passes the key through a file descriptor so it does not appear
-in curl's arguments. Never enable shell tracing or curl verbose/trace output.
-
-For retries, keep the same idempotency key and identical body. A changed request
-or new intentional run needs a new key. Do not blindly retry mutations after a
-timeout: look up the saved resource or execution first. `uuidgen` below generates
-UUIDs; use your runtime's UUID generator if it is unavailable.
+Save each request key to `mobilerun-state.sh` **before** its POST. On retry,
+source and reuse it with the identical body; unset it only after saving the
+returned resource ID. Resolve a timed-out request by lookup before retrying;
+do not overwrite its body with edited source/input. New intentional work needs
+a new key. `new_key` uses `uuidgen` with a Python 3 fallback and fails on an
+empty result; neither generator is an extra hard requirement when the other exists.
 
 ## Golden path
 
@@ -81,7 +82,7 @@ UUIDs; use your runtime's UUID generator if it is unavailable.
    logic, a sandbox for temporary commands, and `mobilerun-routines` for timing
    or orchestration. Reuse an existing authorized phone when needed.
 2. **Discover and write.** Read [authoring](references/functions.md). Fetch the
-   runtime catalog, choose a supported runtime, install the pinned local package
+   runtime catalog, choose a supported runtime, install its published package
    in a private virtual environment, and scaffold with `new`. Keep one source
    file with one bare `@script` entry point; top-level code runs during inspection.
 3. **Inspect and run locally.** Read input/output schemas, requirements and
@@ -108,8 +109,8 @@ wait for readiness, exec, inspect completion and stop, including on failure.
 
 | Symptom | Next action |
 |---|---|
-| 401 | First check `type auth_header` in this shell and source the setup if missing. If the helper and environment are present and the key is rejected, stop and ask for secure replacement. |
-| Scaffold, decorator, typed Context, inspect or local result problems | Read [authoring](references/functions.md); use the installed 0.2.0 CLI help and diagnostics. |
+| 401 | Check `( . ./mobilerun-env.sh && type auth_header )`. If the helper and environment are present and the key is rejected, stop and ask for secure replacement. |
+| Scaffold, decorator, typed Context, inspect or local result problems | Read [authoring](references/functions.md); use the installed package's CLI help and diagnostics. |
 | Validation rejected, version pending, hosted failure or missing logs | Read [hosted versions and runs](references/hosted-runs.md). |
 | Need commands and shared files | Read [sandboxes](references/sandboxes.md). |
 | Scheduling, function steps, Check, Test run, batches or delivery | Load `mobilerun-routines`. |

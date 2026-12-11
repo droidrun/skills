@@ -98,8 +98,9 @@ jq '.data.on' replaced-document.json
 ```
 
 Confirm the edited trigger in that exported document and Check's `nextFireTime`.
-Repeat Check → Test run after any change. For a blocked routine, guarded unblock
-comes next, followed by a fresh Test run before activation (see runs and repair).
+Repeat Check → Test run after any change, then activate with that successful
+verification. Fresh verified activation also clears an existing block (see runs
+and repair).
 If the API reports a shared trigger, an agent-managed routine, or unsupported
 stored behavior, stop that replacement path. Preserve the routine and report the conflict; do not
 silently clone it, detach it, or remove unsupported behavior.

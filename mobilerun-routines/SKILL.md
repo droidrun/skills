@@ -41,16 +41,12 @@ versioned Python code; it can run alone or as a step.
 
 ## Setup
 
-Base URL: `https://api.mobilerun.ai/v1`. Every request sends your API key as a Bearer
-token. Use an existing `MOBILERUN_API_KEY` environment value.
-If missing, direct the user to https://cloud.mobilerun.ai/api-keys and have them
-set it securely. Do not ask them to paste the key into chat.
-
-Run commands in Bash with `curl` and `jq`, in a private scratch directory for
-this task. Files can contain user data. Agent shells often lose variables and
-functions between calls. Write this setup once, then source it in **every**
-command. It stores no key value; the harness must supply `MOBILERUN_API_KEY`
-securely in each process. Saved IDs live in a separate private state file.
+Base URL: `https://api.mobilerun.ai/v1`; authenticate with the securely supplied
+`MOBILERUN_API_KEY` environment value. If missing, direct the user to
+https://cloud.mobilerun.ai/api-keys; never ask for the key in chat.
+Run Bash with `curl` and `jq` in one private scratch directory. Shell state may
+be lost between calls: write this setup once and source it in **every** command.
+It stores no key; the harness supplies the environment in each process.
 
 ```bash
 (
@@ -61,26 +57,31 @@ BASE=https://api.mobilerun.ai/v1
 umask 077
 : "${MOBILERUN_API_KEY:?Set MOBILERUN_API_KEY securely first}"
 auth_header() { printf 'Authorization: Bearer %s\n' "$MOBILERUN_API_KEY"; }
+new_key() {
+  local value
+  value=$(uuidgen 2>/dev/null || python3 -c 'import uuid; print(uuid.uuid4())')
+  [ -n "$value" ] || { printf 'Could not generate request key\n' >&2; return 1; }
+  printf '%s\n' "$value"
+}
 if [ -f ./mobilerun-state.sh ]; then . ./mobilerun-state.sh; fi
 ENV
 . ./mobilerun-env.sh
 )
 ```
 
-Each following Bash block runs as a separate script inside a subshell, sources
-that setup, and uses `set -euo pipefail` only inside that script. A failed check
-stops the block without ending a shell you keep using. Stay in the same private
-scratch directory and preserve response files. For an existing resource, set its
-actual ID and append it with `printf 'FLOW_ID=%q\n' "$FLOW_ID" >> mobilerun-state.sh`
-(or the corresponding ID name). Never save the API key in either file.
+Each following block is a separate subshell with `set -euo pipefail`; failure
+stops that block. Preserve response files privately. Save existing resource IDs
+with `printf 'FUNCTION_ID=%q\n' "$FUNCTION_ID" >> mobilerun-state.sh` (or its
+corresponding ID name). Never save the API key in either file.
+The header helper passes the key through a file descriptor, outside curl's
+arguments. Never enable shell tracing or curl verbose/trace output.
 
-The header helper passes the key through a file descriptor so it does not appear
-in curl's arguments. Never enable shell tracing or curl verbose/trace output.
-
-For retries, keep the same idempotency key and identical body. A changed request
-or new intentional run needs a new key. Do not blindly retry mutations after a
-timeout: look up the saved resource or execution first. `uuidgen` below generates
-UUIDs; use your runtime's UUID generator if it is unavailable.
+Save each request key to `mobilerun-state.sh` **before** its POST. On retry,
+source and reuse it with the identical body; unset it only after saving the
+returned resource ID. Resolve a timed-out request by lookup before retrying;
+do not overwrite its body with edited source/input. New intentional work needs
+a new key. `new_key` uses `uuidgen` with a Python 3 fallback and fails on an
+empty result; neither generator is an extra hard requirement when the other exists.
 
 ## Golden path
 
@@ -88,12 +89,11 @@ UUIDs; use your runtime's UUID generator if it is unavailable.
    IANA timezone, destination, devices if needed, and permission for side effects.
    “Every morning at 8” needs a timezone. Translate the request into an observable
    success condition, such as “return the page title.”
-2. **Choose the smallest tool.** One agent instruction on a phone → task (load
-   `mobilerun-cloud`). Repeatable typed Python logic → Serverless Function.
-   A temporary environment with several commands/shared files → sandbox.
-   Load `mobilerun-functions` for either function or sandbox work.
-   Scheduled work, an API trigger, or ordered steps → routine. A function can be
-   its only step; a routine does not require a function or a phone.
+2. **Choose the smallest tool.** Phone task → `mobilerun-cloud`; code or sandbox
+   → `mobilerun-functions`; scheduled work, an API trigger, or ordered steps →
+   routine. A function can be its only step; no phone is required.
+   Not installed? `npx skills add droidrun/skills --skill mobilerun-functions`
+   or https://docs.mobilerun.ai/routines/functions.
 
    Device steps need a phone the user already owns. List devices with
    `mobilerun-cloud` and ask which to bind; if none exists, stop and ask.
@@ -176,26 +176,31 @@ UUIDs; use your runtime's UUID generator if it is unavailable.
    (
    set -euo pipefail
    . ./mobilerun-env.sh
-   CREATE_KEY=$(uuidgen)
+   CREATE_KEY=${CREATE_KEY:-$(new_key)}
+   printf 'CREATE_KEY=%q\n' "$CREATE_KEY" >> mobilerun-state.sh
    curl --fail-with-body -sS "$BASE/flows/document" -H @<(auth_header) \
      -H 'Content-Type: application/json' -H "Idempotency-Key: $CREATE_KEY" \
      --data-binary @document-body.json > created.json
    FLOW_ID=$(jq -er '.data.flow.id' created.json)
    TRIGGER_ID=$(jq -er '.data.flow.triggerId' created.json)
    printf 'FLOW_ID=%q\nTRIGGER_ID=%q\n' "$FLOW_ID" "$TRIGGER_ID" >> mobilerun-state.sh
+   printf 'unset CREATE_KEY\n' >> mobilerun-state.sh
+   unset CREATE_KEY
    jq '.data.document' created.json > canonical.json
    jq -e '.data.flow.enabled == false' created.json
    )
    ```
 
-7. **Check.** This checks configuration without executing steps. It does not
-   prove referenced functions or devices still exist. Review
+7. **Check.** This checks configuration without executing steps, including
+   referenced functions' owner access and version usability. Missing or not-ready
+   functions make validation invalid and Test run not ready. Review
    errors, warnings, gates, missing connections, and device requirements. A
    disabled routine may report `wouldFire: false`; inspect the reason. For a
    custom trigger, save the intended input object in `payload.json` and use it
    for both Check and Test run. The example below is for no required inputs;
-   replace `{}` with the approved input when required. Schedules ignore this
-   request payload and use their stored values.
+   replace `{}` with the approved input when required. For schedules, request
+   fields overlay stored inputs for this run; other stored fields remain. Send
+   an empty payload to test the stored schedule inputs unchanged.
 
    ```bash
    (
@@ -211,8 +216,8 @@ UUIDs; use your runtime's UUID generator if it is unavailable.
    ```
 
 8. **Test run.** This is real work, even while disabled. Set `payload` to the
-   intended custom input. Schedules use their stored values and ignore request
-   overrides. For device steps include a bound `deviceId`; omit it for an
+   intended custom input. For schedules, payload fields override stored inputs
+   for this run only; other stored fields remain. Use `{}` to test stored inputs. For device steps include a bound `deviceId`; omit it for an
    entirely device-free routine. Load [runs and repair](references/runs-and-repair.md)
    to poll the execution and inspect every step's result. HTTP 202 is acceptance,
    not success. Confirm the user's success condition before enabling.
@@ -221,7 +226,8 @@ UUIDs; use your runtime's UUID generator if it is unavailable.
    (
    set -euo pipefail
    . ./mobilerun-env.sh
-   VERIFY_KEY=$(uuidgen)
+   VERIFY_KEY=${VERIFY_KEY:-$(new_key)}
+   printf 'VERIFY_KEY=%q\n' "$VERIFY_KEY" >> mobilerun-state.sh
    jq -n --arg invocation "$VERIFY_KEY" --slurpfile payload payload.json \
      '{invocationId:$invocation,payload:$payload[0]}' > verify-body.json
    curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/verify" -H @<(auth_header) \
@@ -229,17 +235,19 @@ UUIDs; use your runtime's UUID generator if it is unavailable.
    jq '.data' verification.json
    EXECUTION_ID=$(jq -er '.data.executionId' verification.json)
    printf 'EXECUTION_ID=%q\n' "$EXECUTION_ID" >> mobilerun-state.sh
+   printf 'unset VERIFY_KEY\n' >> mobilerun-state.sh
+   unset VERIFY_KEY
    )
    ```
 
 9. **Enable the unchanged routine.** After the successful execution, use its
    ID for verified activation. Any graph edit or function change requires a new
-   Test run. Pin function versions for reproducible recurring work. For repair,
-   first [unblock only if blocked](references/runs-and-repair.md#diagnose-repair-re-test),
-   after the fix passes its Test run. If unblocked, repeat Test run and use the
-   fresh execution ID: unblocking can stale the earlier verification. Activation
-   does not clear a block. If activation returns `verification_stale`, repeat
-   Check and Test run before retrying; never bypass verification.
+   Test run. Pin function versions for reproducible recurring work. A fresh
+   successful verification clears an existing block atomically with activation,
+   after bound-device existence checks. On `400 still_broken`, a device is
+   unavailable and the block is kept: fix it, Check and Test run again. On
+   `verification_stale`, repeat Check and Test run, then activate with the fresh
+   execution ID. No separate unblock is needed; never bypass verification.
 
    ```bash
    (
@@ -264,10 +272,11 @@ UUIDs; use your runtime's UUID generator if it is unavailable.
 
 | Symptom | Next action |
 |---|---|
-| 401 | First check `type auth_header` in this shell and source the setup if missing. If the helper and environment are present and the key is rejected, stop and ask for secure replacement. |
+| 401 | Check `( . ./mobilerun-env.sh && type auth_header )`. If the helper and environment are present and the key is rejected, stop and ask for secure replacement. |
 | Validation errors, unknown step or parameter | Refresh discovery; read [documents](references/documents.md). |
 | Schedule or custom input surprises | Read [triggers](references/triggers.md). |
-| Write/upload code, function failure or logs | Load `mobilerun-functions`. |
+| Direct function run, upload or logs | Load `mobilerun-functions`. |
+| Routine step failed | Read [runs and repair](references/runs-and-repair.md). |
 | Temporary commands and shared files | Load `mobilerun-functions` for sandboxes. |
 | Batch inputs or extra scheduled runs | Read [batches and scheduled runs](references/batches.md). |
 | Failure, blocked health, stale verification, capacity refusal | Read [runs and repair](references/runs-and-repair.md). |

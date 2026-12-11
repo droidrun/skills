@@ -1,8 +1,8 @@
 # Sandboxes
 
 Use a sandbox when the user needs commands with shared files or a one-off Python
-snippet. Use a Serverless Function for saved, typed, repeatable code. Sandbox
-minutes include idle time: obtain permission for cost, set a short lifetime, and
+snippet. Use a Serverless Function for saved, typed, repeatable code. Sandboxes
+use function minutes: obtain permission for usage, set a short lifetime, and
 stop promptly. See [usage](https://docs.mobilerun.ai/credits); no phone is
 needed for ordinary Python.
 
@@ -14,16 +14,21 @@ JSON escaping through `jq` when it contains quotes or newlines.
 (
 set -euo pipefail
 . ./mobilerun-env.sh
-SANDBOX_KEY=$(uuidgen)
+SANDBOX_KEY=${SANDBOX_KEY:-$(new_key)}
+printf 'SANDBOX_KEY=%q\n' "$SANDBOX_KEY" >> mobilerun-state.sh
 curl --fail-with-body -sS "$BASE/compute/sandboxes" -H @<(auth_header) \
   -H 'Content-Type: application/json' -H "Idempotency-Key: $SANDBOX_KEY" \
   -d '{"name":"One-off Python","timeoutS":300,"idleTimeoutS":60,"apiKey":{"permissions":{}}}' > sandbox.json
 SANDBOX_ID=$(jq -er '.data.id' sandbox.json)
 printf 'SANDBOX_ID=%q\n' "$SANDBOX_ID" >> mobilerun-state.sh
+printf 'unset SANDBOX_KEY\n' >> mobilerun-state.sh
+unset SANDBOX_KEY
 READY_DEADLINE=$((SECONDS + 120))
 while :; do
   curl --fail-with-body -sS "$BASE/compute/sandboxes/$SANDBOX_ID" -H @<(auth_header) > sandbox-state.json
-  [ "$(jq -r '.data.status' sandbox-state.json)" = running ] && break
+  STATUS=$(jq -r '.data.status' sandbox-state.json)
+  [ "$STATUS" = running ] && break
+  [ "$STATUS" != stopped ] || { printf 'Sandbox stopped before readiness\n' >&2; exit 1; }
   [ "$SECONDS" -lt "$READY_DEADLINE" ] || { printf 'Sandbox not running\n' >&2; exit 1; }
   sleep 2
 done
@@ -38,16 +43,20 @@ Never exec before `running`. Then:
 (
 set -euo pipefail
 . ./mobilerun-env.sh
+COMMAND_KEY=${COMMAND_KEY:-$(new_key)}
+printf 'COMMAND_KEY=%q\n' "$COMMAND_KEY" >> mobilerun-state.sh
 curl --fail-with-body -sS "$BASE/compute/sandboxes/$SANDBOX_ID/exec" -H @<(auth_header) \
-  -H 'Content-Type: application/json' -H "Idempotency-Key: $(uuidgen)" \
+  -H 'Content-Type: application/json' -H "Idempotency-Key: $COMMAND_KEY" \
   -d '{"command":"python -c '\''print(6 * 7)'\''","timeoutS":30,"waitS":30}' > command.json
 jq '.data' command.json
 COMMAND_ID=$(jq -er '.data.commandId' command.json)
 printf 'COMMAND_ID=%q\n' "$COMMAND_ID" >> mobilerun-state.sh
+printf 'unset COMMAND_KEY\n' >> mobilerun-state.sh
+unset COMMAND_KEY
 COMMAND_DEADLINE=$((SECONDS + 90))
 while :; do
   curl --fail-with-body -sS "$BASE/compute/sandboxes/$SANDBOX_ID/commands/$COMMAND_ID?waitS=30" -H @<(auth_header) > command-result.json
-  jq -e '.data.exitCode != null or .data.timedOut == true' command-result.json > /dev/null && break
+  jq -e '.data.status == "exited"' command-result.json > /dev/null && break
   [ "$SECONDS" -lt "$COMMAND_DEADLINE" ] || { printf 'Command still pending\n' >&2; exit 1; }
   sleep 2
 done

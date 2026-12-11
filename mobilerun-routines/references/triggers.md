@@ -13,8 +13,9 @@ the supported frequency and starting-time semantics before promising a time.
 Use the dry-run report and the saved trigger to check configuration.
 
 Scheduled inputs are stored on the trigger. Define their schema and values
-using the live document contract. Schedule runs, including verification, use
-those stored inputs; request overrides are ignored. Custom inputs are validated
+using the live document contract. For schedule Check, verification and Run now,
+request payload fields overlay stored inputs for that run only; other stored
+fields remain. Send `{}` to test the stored inputs unchanged. Custom inputs are validated
 against the configured custom input schema. Both custom payload and stored
 schedule values use the payload alias returned in `template-context`'s
 `payloadAliases`, for example `{{event.payload.<field>}}`. Confirm with Check:
@@ -32,15 +33,23 @@ never place it in a public page or callback URL.
 (
 set -euo pipefail
 . ./mobilerun-env.sh
-FIRE_KEY=$(uuidgen)
+FIRE_KEY=${FIRE_KEY:-$(new_key)}
 printf 'FIRE_KEY=%q\n' "$FIRE_KEY" >> mobilerun-state.sh
 jq -n --slurpfile payload payload.json '{payload:$payload[0]}' > fire-body.json
 curl --fail-with-body -sS "$BASE/triggers/$TRIGGER_ID/fire" -H @<(auth_header) \
   -H 'Content-Type: application/json' -H "Idempotency-Key: $FIRE_KEY" \
   --data-binary @fire-body.json > fired.json
-jq '{invocationId,enqueuedCount,deduplicated}' fired.json
+jq '{invocationId,enqueuedCount,deduplicated,blockedFlowCount}' fired.json
 INVOCATION_ID=$(jq -er '.invocationId' fired.json)
 printf 'INVOCATION_ID=%q\n' "$INVOCATION_ID" >> mobilerun-state.sh
+printf 'unset FIRE_KEY\n' >> mobilerun-state.sh
+unset FIRE_KEY
+curl --fail-with-body -sS "$BASE/flows/$FLOW_ID" -H @<(auth_header) > fire-health.json
+jq '.data | {enabled,status,blockedAt}' fire-health.json
+if ! jq -e '.enqueuedCount > 0 or .deduplicated == true' fired.json > /dev/null; then
+  printf 'No admitted executions; inspect blockedFlowCount and routine health\n'
+  exit 0
+fi
 DEADLINE=$((SECONDS + 60))
 until curl --fail-with-body -sS "$BASE/executions?invocationId=$INVOCATION_ID" -H @<(auth_header) > invocation-executions.json \
   && jq -e '.items | length > 0' invocation-executions.json > /dev/null; do
@@ -58,8 +67,11 @@ actual executions; keep polling until each admitted execution is terminal.
 `deduplicated: true` means the earlier request with this key was accepted;
 look up its invocation instead, even when `enqueuedCount` is zero. Otherwise
 `enqueuedCount: 0` is not success: inspect enabled state, health, bindings,
-cooldown, and eligibility. A positive count is not success either: a blocked
-routine admits and skips. Poll every execution using [runs and repair](runs-and-repair.md). One trigger may fan out to several routines/devices.
+cooldown, and eligibility. The optional `blockedFlowCount` counts distinct
+routines excluded at admission; they produce no skipped execution. Check their
+health, and poll only admitted executions using [runs and repair](runs-and-repair.md).
+A positive count proves admission, not success. One trigger may fan out to
+several routines/devices.
 Reuse the same idempotency key and body for a retry; use a new key for new work.
 Scheduled triggers cannot be fired through this route.
 

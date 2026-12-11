@@ -17,10 +17,16 @@ set -euo pipefail
 SANDBOX_KEY=$(uuidgen)
 curl --fail-with-body -sS "$BASE/compute/sandboxes" -H @<(auth_header) \
   -H 'Content-Type: application/json' -H "Idempotency-Key: $SANDBOX_KEY" \
-  -d '{"name":"One-off Python","timeoutS":300,"idleTimeoutS":60}' > sandbox.json
+  -d '{"name":"One-off Python","timeoutS":300,"idleTimeoutS":60,"apiKey":{"permissions":{}}}' > sandbox.json
 SANDBOX_ID=$(jq -er '.data.id' sandbox.json)
 printf 'SANDBOX_ID=%q\n' "$SANDBOX_ID" >> mobilerun-state.sh
-curl --fail-with-body -sS "$BASE/compute/sandboxes/$SANDBOX_ID" -H @<(auth_header) > sandbox-state.json
+READY_DEADLINE=$((SECONDS + 120))
+while :; do
+  curl --fail-with-body -sS "$BASE/compute/sandboxes/$SANDBOX_ID" -H @<(auth_header) > sandbox-state.json
+  [ "$(jq -r '.data.status' sandbox-state.json)" = running ] && break
+  [ "$SECONDS" -lt "$READY_DEADLINE" ] || { printf 'Sandbox not running\n' >&2; exit 1; }
+  sleep 2
+done
 jq '.data | {id,status}' sandbox-state.json
 )
 ```
@@ -38,8 +44,15 @@ curl --fail-with-body -sS "$BASE/compute/sandboxes/$SANDBOX_ID/exec" -H @<(auth_
 jq '.data' command.json
 COMMAND_ID=$(jq -er '.data.commandId' command.json)
 printf 'COMMAND_ID=%q\n' "$COMMAND_ID" >> mobilerun-state.sh
-curl --fail-with-body -sS "$BASE/compute/sandboxes/$SANDBOX_ID/commands/$COMMAND_ID?waitS=30" -H @<(auth_header) > command-result.json
+COMMAND_DEADLINE=$((SECONDS + 90))
+while :; do
+  curl --fail-with-body -sS "$BASE/compute/sandboxes/$SANDBOX_ID/commands/$COMMAND_ID?waitS=30" -H @<(auth_header) > command-result.json
+  jq -e '.data.exitCode != null or .data.timedOut == true' command-result.json > /dev/null && break
+  [ "$SECONDS" -lt "$COMMAND_DEADLINE" ] || { printf 'Command still pending\n' >&2; exit 1; }
+  sleep 2
+done
 jq '.data | {status,exitCode,timedOut,stdout,stderr,truncated}' command-result.json
+jq -e '.data.exitCode == 0 and .data.timedOut == false and (.data.stdout | contains("42"))' command-result.json
 )
 ```
 

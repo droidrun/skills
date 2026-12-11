@@ -1,96 +1,20 @@
-# Serverless Functions
+# Hosted versions, runs and logs
 
-Use a function for saved Python logic; use a sandbox for temporary commands and
-shared files. Functions consume function minutes. Obtain permission for that
-usage before running; see [function usage](https://docs.mobilerun.ai/credits).
-Python helpers need Python 3.11–3.13 and the optional
-`mobilerun-functions` package; routine-only work needs neither.
-
-## Write, inspect, and run locally
-
-Use a private virtual environment. The scaffold command is `new`, not `init`.
-
-```bash
-(
-set -euo pipefail
-. ./mobilerun-env.sh
-python -m pip install mobilerun-functions==0.1.0
-python -m mobilerun_functions new title.py
-)
-```
-
-Replace `title.py` with this short example. It fetches one HTTPS URL and returns
-its title. Change the approved hostname in both the input and upload manifest.
-The manifest restricts hosted networking; do not use credentials or secrets in
-source or input. Keep all code in one file and work inside the entry point:
-inspection imports the file and runs top-level code.
-
-```python
-import html
-import re
-from urllib.request import urlopen
-from pydantic import BaseModel
-from mobilerun_functions import Context, script
-
-
-class Input(BaseModel):
-    url: str = "https://example.com"
-
-
-class Output(BaseModel):
-    title: str
-
-
-@script
-def main(input: Input, ctx: Context) -> Output:
-    with urlopen(input.url, timeout=20) as response:
-        page = response.read(262144).decode("utf-8")
-    match = re.search(r"<title[^>]*>(.*?)</title>", page, re.I | re.S)
-    if match is None:
-        raise ValueError("Page has no title")
-    ctx.log.info("title extracted")
-    return Output(title=html.unescape(match.group(1)).strip())
-```
-
-Use exactly one bare `@script`, a Pydantic input model, and a supported typed
-return. Inspection checks the contract; local execution checks code locally;
-only a hosted run proves the cloud path.
-
-```bash
-(
-set -euo pipefail
-. ./mobilerun-env.sh
-python -m mobilerun_functions inspect title.py > inspection.json
-printf '{"url":"https://example.com"}\n' > input.json
-python -m mobilerun_functions run title.py --input-file input.json --result-file result.json
-jq '{ok,outcome,result}' result.json
-jq -n --rawfile source title.py \
-  '{source:$source,manifest:{hosts:["example.com"],credentials:[],scopes:[]}}' > source-body.json
-curl --fail-with-body -sS "$BASE/compute/functions/validations?waitS=25" -H @<(auth_header) \
-  -H 'Content-Type: application/json' -H "Idempotency-Key: $(uuidgen)" \
-  --data-binary @source-body.json > source-validation.json
-VALIDATION_ID=$(jq -er '.data.id' source-validation.json)
-DEADLINE=$((SECONDS + 120))
-until curl --fail-with-body -sS "$BASE/compute/functions/validations/$VALIDATION_ID?waitS=25" -H @<(auth_header) > source-validation.json \
-  && jq -e '.data.status != "pending"' source-validation.json > /dev/null; do
-  [ "$SECONDS" -lt "$DEADLINE" ] || { printf 'Source validation pending\n' >&2; exit 1; }
-  sleep 3
-done
-jq '.data' source-validation.json
-jq -e '.data.valid == true' source-validation.json
-)
-```
-
-If validation is pending, poll with a bounded deadline. Inspect errors and
-warnings before uploading. Rejected validation is not permission to skip it.
+Continue after [authoring and source validation](functions.md).
 
 ## Upload and wait for a ready version
 
+The device-free example grants no API permissions (`apiKey.permissions: {}`).
+For code that needs platform APIs, derive the minimum required permissions from
+its declared requirements and the public API contract, then obtain approval;
+never default to a full-access key. The catalog-selected `runtimeVersion` from
+source validation also pins uploads and new versions.
+
 ```bash
 (
 set -euo pipefail
 . ./mobilerun-env.sh
-jq '. + {name:"Page title"}' source-body.json > upload.json
+jq '. + {name:"Greeting example",apiKey:{permissions:{}}}' source-body.json > upload.json
 UPLOAD_KEY=$(uuidgen)
 curl --fail-with-body -sS "$BASE/compute/functions" -H @<(auth_header) \
   -H 'Content-Type: application/json' -H "Idempotency-Key: $UPLOAD_KEY" \
@@ -125,9 +49,10 @@ version. This updates an existing function without changing its stable ID:
 (
 set -euo pipefail
 . ./mobilerun-env.sh
+jq '. + {apiKey:{permissions:{}}}' source-body.json > version-body.json
 curl --fail-with-body -sS "$BASE/compute/functions/$FUNCTION_ID/versions" -H @<(auth_header) \
   -H 'Content-Type: application/json' -H "Idempotency-Key: $(uuidgen)" \
-  --data-binary @source-body.json > new-version.json
+  --data-binary @version-body.json > new-version.json
 jq '.data' new-version.json
 VERSION=$(jq -er '.data.version' new-version.json)
 printf 'VERSION=%q\n' "$VERSION" >> mobilerun-state.sh
@@ -153,8 +78,15 @@ curl --fail-with-body -sS "$BASE/compute/functions/$FUNCTION_ID/runs" -H @<(auth
   --data-binary @function-run-body.json > function-run.json
 RUN_ID=$(jq -er '.data.id' function-run.json)
 printf 'RUN_ID=%q\n' "$RUN_ID" >> mobilerun-state.sh
-curl --fail-with-body -sS "$BASE/compute/runs/$RUN_ID?waitS=30" -H @<(auth_header) > function-result.json
-jq '.data | {status,outcome,result,errorCode,errorText,stdout,stderr,truncated,logs}' function-result.json
+RUN_DEADLINE=$((SECONDS + 180))
+while :; do
+  curl --fail-with-body -sS "$BASE/compute/runs/$RUN_ID?waitS=30" -H @<(auth_header) > function-result.json
+  jq -e '.data.endedAt != null' function-result.json > /dev/null && break
+  [ "$SECONDS" -lt "$RUN_DEADLINE" ] || { printf 'Run still pending\n' >&2; exit 1; }
+  sleep 2
+done
+jq '.data | {status,outcome,result,errorCode,stdout,stderr,truncated,logs}' function-result.json
+jq -e '.data.outcome == "succeeded" and .data.result.message == "Hello, Ada!"' function-result.json
 )
 ```
 
@@ -193,7 +125,7 @@ a bounded deadline. Persistent unavailability or an expired retention period
 needs reporting; do not relaunch side effects just to get logs. Keep log links
 private and request a new one after expiry.
 
-SDK **6.3.2** equivalents (with an authenticated `mobilerun` client and the
+SDK equivalents (with an authenticated `mobilerun` client and the
 returned `RUN_ID`): wait for logs before requesting the link. See the
 [function-run helpers](https://docs.mobilerun.ai/sdk/helpers#function-runs) for
 wait options and errors; do not re-run work merely to obtain logs.
@@ -209,18 +141,6 @@ run = mobilerun.compute.runs.from_id(RUN_ID); run.wait_logs(); logs = run.logs()
 The direct-run examples above apply only to directly started function runs.
 For routine steps, inspect the execution's step body for stdout, stderr and
 errors; its function run ID cannot be read through these direct-run routes.
-
-## Use as a routine step
-
-Choose the function step from the live catalog and read its entire
-`paramsSchema` and `outputSchema`. **Example — check the catalog:** the public
-step name may be `functions.run`. Bind the stable function ID, a ready version,
-and input in that entry's required shape. Pin the version for reproducibility.
-Copy no service identifiers or internal API routes into a document.
-
-Bind the uploaded ID, pinned ready version, and tested input using the live
-catalog, then follow the golden path. No phone is needed for a device-free step.
-See [using a function in a routine](https://docs.mobilerun.ai/routines/functions#use-it-in-a-routine).
 
 On `429 concurrency_limit`, wait for the admitted run or sandbox to finish and
 respect the returned retry delay. Retry the same logical request with its saved

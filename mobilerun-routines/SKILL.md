@@ -3,10 +3,10 @@ name: mobilerun-routines
 description: >
   Turn a user's automation request into a working, verified Mobilerun routine.
   Use when scheduling recurring or one-time work, chaining steps, exposing an
-  authenticated trigger, writing and running Serverless Functions, using a cloud
-  sandbox, inspecting runs, or repairing a failing routine. Choose a task, function,
-  sandbox, or routine before building. Do NOT use for desktop browser automation,
-  direct phone UI control alone (use mobilerun-cloud). Event triggers are coming
+  authenticated trigger, configuring batches and delivery, inspecting runs, or
+  repairing a failing routine. For writing, testing, uploading or running Python
+  code and temporary sandboxes use mobilerun-functions; for direct phone UI
+  control use mobilerun-cloud. Event triggers are coming
   soon; for those requests offer a schedule or API-triggered alternative.
 metadata: { "openclaw": { "emoji": "⏰", "primaryEnv": "MOBILERUN_API_KEY", "requires": { "env": ["MOBILERUN_API_KEY"], "bins": ["curl", "jq"] } } }
 ---
@@ -14,7 +14,7 @@ metadata: { "openclaw": { "emoji": "⏰", "primaryEnv": "MOBILERUN_API_KEY", "re
 # Mobilerun routines
 
 A routine combines one trigger with ordered steps. The API calls routines
-**flows** and their runs **executions**. A Serverless Function is uploaded,
+**flows** (also available under `/routines`) and their runs **executions**. A Serverless Function is uploaded,
 versioned Python code; it can run alone or as a step.
 
 ## Rules
@@ -53,6 +53,8 @@ command. It stores no key value; the harness must supply `MOBILERUN_API_KEY`
 securely in each process. Saved IDs live in a separate private state file.
 
 ```bash
+(
+set -euo pipefail
 umask 077
 cat > ./mobilerun-env.sh <<'ENV'
 BASE=https://api.mobilerun.ai/v1
@@ -61,6 +63,8 @@ umask 077
 auth_header() { printf 'Authorization: Bearer %s\n' "$MOBILERUN_API_KEY"; }
 if [ -f ./mobilerun-state.sh ]; then . ./mobilerun-state.sh; fi
 ENV
+. ./mobilerun-env.sh
+)
 ```
 
 Each following Bash block runs as a separate script inside a subshell, sources
@@ -87,6 +91,7 @@ UUIDs; use your runtime's UUID generator if it is unavailable.
 2. **Choose the smallest tool.** One agent instruction on a phone → task (load
    `mobilerun-cloud`). Repeatable typed Python logic → Serverless Function.
    A temporary environment with several commands/shared files → sandbox.
+   Load `mobilerun-functions` for either function or sandbox work.
    Scheduled work, an API trigger, or ordered steps → routine. A function can be
    its only step; a routine does not require a function or a phone.
 
@@ -139,8 +144,10 @@ UUIDs; use your runtime's UUID generator if it is unavailable.
    remains authoritative.
 4. **Draft and show the document.** Read [documents](references/documents.md)
    and [triggers](references/triggers.md). Save `routine.json` or `routine.yaml`.
-   Read [functions](references/functions.md) when code is needed and
-   [delivery](references/delivery.md) for output destinations. Bind templates
+   Load `mobilerun-functions` when code is needed and read
+   [delivery](references/delivery.md) for output destinations. For a function step,
+   read its full catalog `paramsSchema` and `outputSchema`; bind the uploaded
+   function ID, a pinned ready version, and tested input in that shape. Bind templates
    only to paths discovered in `context.json` and the chosen output schema.
 5. **Validate without writing.** Wrap the parsed document object in
    `document`; parse YAML locally before sending JSON. Resolve all errors and review
@@ -260,8 +267,9 @@ UUIDs; use your runtime's UUID generator if it is unavailable.
 | 401 | First check `type auth_header` in this shell and source the setup if missing. If the helper and environment are present and the key is rejected, stop and ask for secure replacement. |
 | Validation errors, unknown step or parameter | Refresh discovery; read [documents](references/documents.md). |
 | Schedule or custom input surprises | Read [triggers](references/triggers.md). |
-| Upload rejected, run failed, logs missing | Read [functions](references/functions.md). |
-| Need shell commands and shared files | Read [sandboxes](references/sandboxes.md). |
+| Write/upload code, function failure or logs | Load `mobilerun-functions`. |
+| Temporary commands and shared files | Load `mobilerun-functions` for sandboxes. |
+| Batch inputs or extra scheduled runs | Read [batches and scheduled runs](references/batches.md). |
 | Failure, blocked health, stale verification, capacity refusal | Read [runs and repair](references/runs-and-repair.md). |
 | Missing destination or result notification | Read [delivery](references/delivery.md). |
 

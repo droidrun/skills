@@ -13,9 +13,10 @@ metadata: { "openclaw": { "emoji": "⏰", "primaryEnv": "MOBILERUN_API_KEY", "re
 
 # Mobilerun routines
 
-A routine combines one trigger with ordered steps. The API calls routines
-**flows** (also available under `/routines`) and their runs **executions**. A Serverless Function is uploaded,
-versioned Python code; it can run alone or as a step.
+A routine combines one trigger with ordered steps. Use `/routines` for routines
+and `/routines/runs` for runs. API identifiers keep the names `flowId` and
+`executionId`. A Serverless Function is uploaded, versioned Python code; it can
+run alone or as a step.
 
 ## Rules
 
@@ -133,9 +134,9 @@ empty result; neither generator is an extra hard requirement when the other exis
    set -euo pipefail
    cd "<absolute scratch path>" || exit 1
    . ./mobilerun-env.sh
-   curl --fail-with-body -sS "$BASE/flows/document-schema" -H @<(auth_header) > schema.json || exit 1
-   curl --fail-with-body -sS "$BASE/flows/template-context" -H @<(auth_header) > context.json || exit 1
-   curl --fail-with-body -sS "$BASE/flows/capacity" -H @<(auth_header) | jq . || exit 1
+   curl --fail-with-body -sS "$BASE/routines/document-schema" -H @<(auth_header) > schema.json || exit 1
+   curl --fail-with-body -sS "$BASE/routines/template-context" -H @<(auth_header) > context.json || exit 1
+   curl --fail-with-body -sS "$BASE/routines/capacity" -H @<(auth_header) | jq . || exit 1
    PAGE=1
    : > catalog.ndjson
    while :; do
@@ -157,7 +158,7 @@ empty result; neither generator is an extra hard requirement when the other exis
    set -euo pipefail
    cd "<absolute scratch path>" || exit 1
    . ./mobilerun-env.sh
-   curl --fail-with-body -sS "$BASE/flows/document-schema?profile=agent_routine" -H @<(auth_header) > agent-schema.json || exit 1
+   curl --fail-with-body -sS "$BASE/routines/document-schema?profile=agent_routine" -H @<(auth_header) > agent-schema.json || exit 1
    )
    ```
 
@@ -190,7 +191,7 @@ empty result; neither generator is an extra hard requirement when the other exis
    cd "<absolute scratch path>" || exit 1
    . ./mobilerun-env.sh
    jq -n --slurpfile document routine.json '{document:$document[0]}' > document-body.json
-   curl --fail-with-body -sS "$BASE/flows/document/validate" -H @<(auth_header) \
+   curl --fail-with-body -sS "$BASE/routines/document/validate" -H @<(auth_header) \
      -H 'Content-Type: application/json' --data-binary @document-body.json > validation.json || exit 1
    jq '.data' validation.json
    jq -e '.data.valid == true' validation.json
@@ -211,7 +212,7 @@ empty result; neither generator is an extra hard requirement when the other exis
    . ./mobilerun-env.sh
    CREATE_KEY=${CREATE_KEY:-$(new_key)}
    printf 'CREATE_KEY=%q\n' "$CREATE_KEY" >> mobilerun-state.sh
-   curl --fail-with-body -sS "$BASE/flows/document" -H @<(auth_header) \
+   curl --fail-with-body -sS "$BASE/routines/document" -H @<(auth_header) \
      -H 'Content-Type: application/json' -H "Idempotency-Key: $CREATE_KEY" \
      --data-binary @document-body.json > created.json || exit 1
    FLOW_ID=$(jq -er '.data.flow.id | select(type == "string" and length > 0)' created.json) || exit 1
@@ -245,7 +246,7 @@ empty result; neither generator is an extra hard requirement when the other exis
    . ./mobilerun-env.sh
    if [ ! -f payload.json ]; then printf '{}\n' > payload.json; fi
    jq -n --slurpfile payload payload.json '{payload:$payload[0]}' > check-body.json
-   curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/dry-run" -H @<(auth_header) \
+   curl --fail-with-body -sS "$BASE/routines/$FLOW_ID/dry-run" -H @<(auth_header) \
      -H 'Content-Type: application/json' --data-binary @check-body.json > check.json || exit 1
    jq '.data' check.json
    jq -e '.data.validation.valid == true and .data.testRun.ready == true' check.json
@@ -268,7 +269,7 @@ empty result; neither generator is an extra hard requirement when the other exis
    printf 'VERIFY_KEY=%q\n' "$VERIFY_KEY" >> mobilerun-state.sh
    jq -n --arg invocation "$VERIFY_KEY" --slurpfile payload payload.json \
      '{invocationId:$invocation,payload:$payload[0]}' > verify-body.json
-   curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/verify" -H @<(auth_header) \
+   curl --fail-with-body -sS "$BASE/routines/$FLOW_ID/verify" -H @<(auth_header) \
      -H 'Content-Type: application/json' --data-binary @verify-body.json > verification.json || exit 1
    jq '.data' verification.json
    EXECUTION_ID=$(jq -er '.data.executionId | select(type == "string" and length > 0)' verification.json) || exit 1
@@ -293,9 +294,9 @@ empty result; neither generator is an extra hard requirement when the other exis
    cd "<absolute scratch path>" || exit 1
    . ./mobilerun-env.sh
    jq -n --arg id "$EXECUTION_ID" '{verificationExecutionId:$id}' > activate-body.json
-   curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/activate" -H @<(auth_header) \
+   curl --fail-with-body -sS "$BASE/routines/$FLOW_ID/activate" -H @<(auth_header) \
      -H 'Content-Type: application/json' --data-binary @activate-body.json | jq '.data' || exit 1
-   curl --fail-with-body -sS "$BASE/flows/$FLOW_ID" -H @<(auth_header) > activated.json || exit 1
+   curl --fail-with-body -sS "$BASE/routines/$FLOW_ID" -H @<(auth_header) > activated.json || exit 1
    jq -e '.data.enabled == true and .data.status == "healthy"' activated.json
    )
    ```

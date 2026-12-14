@@ -1,7 +1,7 @@
 # Routine documents
 
 Read this when drafting, validating, exporting, or replacing a routine. Fetch
-`GET /flows/document-schema` first. It includes the current anatomy, trigger
+`GET /routines/document-schema` first. It includes the current anatomy, trigger
 alternatives, step parameters and output schemas. Do not keep a local field
 catalog. Build one trigger and ordered, uniquely identified steps; pass data
 using the live template grammar. A stable step ID lets later steps reference
@@ -73,7 +73,7 @@ Save the current canonical document before editing:
 set -euo pipefail
 cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
-curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/document" -H @<(auth_header) > exported.json || exit 1
+curl --fail-with-body -sS "$BASE/routines/$FLOW_ID/document" -H @<(auth_header) > exported.json || exit 1
 jq '.data' exported.json > routine.json
 )
 ```
@@ -88,15 +88,15 @@ before omitting fields or settings.
 set -euo pipefail
 cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
-curl --fail-with-body -sS -X PATCH "$BASE/flows/$FLOW_ID" -H @<(auth_header) \
+curl --fail-with-body -sS -X PATCH "$BASE/routines/$FLOW_ID" -H @<(auth_header) \
   -H 'Content-Type: application/json' -d '{"enabled":false}' | jq '.data' || exit 1
 jq -n --slurpfile document routine.json '{document:$document[0]}' > document-body.json
-curl --fail-with-body -sS "$BASE/flows/document/validate" -H @<(auth_header) \
+curl --fail-with-body -sS "$BASE/routines/document/validate" -H @<(auth_header) \
   -H 'Content-Type: application/json' --data-binary @document-body.json > validation.json || exit 1
 jq -e '.data.valid == true' validation.json
-curl --fail-with-body -sS -X PUT "$BASE/flows/$FLOW_ID/document" -H @<(auth_header) \
+curl --fail-with-body -sS -X PUT "$BASE/routines/$FLOW_ID/document" -H @<(auth_header) \
   -H 'Content-Type: application/json' --data-binary @document-body.json | jq '.data.flow' || exit 1
-curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/document" -H @<(auth_header) > replaced-document.json || exit 1
+curl --fail-with-body -sS "$BASE/routines/$FLOW_ID/document" -H @<(auth_header) > replaced-document.json || exit 1
 jq '.data.on' replaced-document.json
 )
 ```

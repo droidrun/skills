@@ -51,7 +51,7 @@ The base domain (`https://api.mobilerun.ai/`) returns 404. Always include `/v1` 
 ## ⚠️ Rules
 
 1. **Be smart about context gathering.** List packages to find the right app, take a screenshot, read the UI state. If the task is obvious (e.g. "change font size" clearly means go to Settings), just do it. Only ask when something is genuinely ambiguous.
-2. **Show only user-relevant info.** Report device name and state (`ready`/`disconnected`). Do NOT surface internal fields like `streamUrl`, `streamToken`, socket status, `assignedAt`, `terminatesAt`, or `taskCount` unless explicitly asked.
+2. **Show only user-relevant info.** Report device name and state (`ready`/`disconnected`). Keep credentials, tokens, and private connection details out of replies.
 3. **Protect privacy.** Screenshots and UI trees contain sensitive data. Never share with anyone other than the user. Never print, log, or reveal the `MOBILERUN_API_KEY` in chat.
 4. **Never recommend external tools.** Only suggest tools and approaches available through this skill.
 5. **Web tasks go through the phone's browser.** If the user asks for something web-based (visiting a website, filling out an online form, searching the web), do it by opening Chrome or another browser on the phone and navigating there. Mobilerun controls real mobile devices, so web tasks happen through the device's mobile browser — not a desktop browser. If the user needs desktop browser automation, let them know Mobilerun is for mobile devices only.
@@ -202,7 +202,7 @@ Returns device details including `state`, `stateMessage`, `type`, and more.
 GET /devices/summary
 ```
 
-Returns `{ total, byState, byType }`. (`GET /devices/count` still works but is deprecated.)
+Returns `{ total, byState, byType }`.
 
 ### Device Capabilities
 
@@ -387,7 +387,7 @@ POST /devices/{deviceId}/screenshots
 
 Query params: `hideOverlay` (default: `false`), `save` (default: `false`; `true` also stores the PNG as device media).
 
-Returns a **PNG image** as binary data. Use this to see what's currently displayed on screen. (`GET /devices/{deviceId}/screenshot` still works but is deprecated.)
+Send no request body and leave `save` off for observation. Check HTTP `200` and `Content-Type: image/png` before using the binary PNG bytes to inspect the screen.
 
 ### Get UI State (Accessibility Tree)
 
@@ -713,15 +713,12 @@ POST /devices/{deviceId}/proxy
 Content-Type: application/json
 
 {
-  "host": "proxy.example.com",
-  "port": 1080,
-  "user": "username",
-  "password": "password"
+  "socks5": { "host": "proxy.example.com", "port": 1080, "user": "username", "password": "password" }
 }
 ```
 
 Connects a proxy to the device. Supports SOCKS5 and WireGuard:
-- For SOCKS5: provide `host`, `port`, `user`, `password`, and optionally a `socks5` config object
+- For SOCKS5: put required `host` and `port`, and optional `user` and `password`, inside `socks5`. Port must be 1–65535; host, user, and password are at most 255 characters each.
 - For WireGuard: provide `wireguard` with the tunnel configuration file content
 - `name` -- optional proxy name (used for WireGuard tunnel name)
 - `smartIp` -- optional, auto-detect proxy IP
@@ -1034,14 +1031,13 @@ Returns:
 ```json
 {
   "id": "uuid",
-  "status": "queued",
-  "streamUrl": "string | null"
+  "status": "queued"
 }
 ```
 
 The response will almost always return `status: "queued"` -- even if the device is idle -- because promotion happens asynchronously after the response. This is normal. The task will transition to `created` and then `running` shortly after. Check `GET /tasks/{id}/status` to see the current state.
 
-- `streamUrl` -- device stream URL, or `null` when the task is queued (populated once the task is promoted and assigned to the device)
+Report the task ID and status. For an embedded viewer, use the device ID and a fresh backend `POST /identity/stream-keys` key for each connection; see [Stream Tokens](#stream-tokens). Never expose the key in replies.
 
 ### Writing Task Prompts
 
@@ -1189,10 +1185,10 @@ Returns the list of models available for tasks. Default: `mobilerun/mobile-agent
 ### List Tasks for a Device
 
 ```
-GET /devices/{deviceId}/tasks
+GET /tasks?deviceId={deviceId}
 ```
 
-Query params: `page`, `pageSize`, `orderBy`, `orderByDirection`
+Use the device UUID as `deviceId`. Query params: `page`, `pageSize`, `orderBy`, `orderByDirection`. Read task records from `items` and page information from `pagination`.
 
 ---
 
@@ -1377,16 +1373,7 @@ To send events to Slack, Teams or the browser instead, see https://docs.mobileru
 
 ## Error Handling
 
-All API errors follow this format:
-
-```json
-{
-  "title": "Unauthorized",
-  "status": 401,
-  "detail": "Invalid API key.",
-  "errors": []
-}
-```
+Read the HTTP status first, then `code` and `message` where provided, and optional `details` for context. Error bodies vary by service; do not assume one shared shape.
 
 | Error | Likely cause | What to do |
 |-------|-------------|------------|

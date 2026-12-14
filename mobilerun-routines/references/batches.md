@@ -21,8 +21,8 @@ jq '
   def refs: [.. | objects | .["$ref"]? // empty] | unique;
   . as $spec |
   (.paths | with_entries(select(
-    (.key | startswith("/flows/{flowId}/scheduled-runs")) or
-    (.key | startswith("/flows/{flowId}/batches"))))) as $paths |
+    (.key | startswith("/routines/{flowId}/scheduled-runs")) or
+    (.key | startswith("/routines/{flowId}/batches"))))) as $paths |
   def closure($seen; $todo):
     if ($todo | length) == 0 then $seen else
       $todo[0] as $ref |
@@ -52,32 +52,32 @@ resource ID before unsetting the key in the state file, as in the golden path.
 
 ## Extra scheduled run
 
-Use `POST /flows/{flowId}/scheduled-runs` with a saved idempotency key and the
+Use `POST /routines/{flowId}/scheduled-runs` with a saved idempotency key and the
 approved `runAt` (RFC 3339 with an offset) and payload. Confirm local time and
 IANA timezone with the user before deriving the timestamp. Read the current
 request schema: scheduled-run payload rules differ from ordinary trigger runs.
 Record the returned scheduled-run ID. List with
-`GET /flows/{flowId}/scheduled-runs`, exhaust pagination, and use the schema's
+`GET /routines/{flowId}/scheduled-runs`, exhaust pagination, and use the schema's
 history filter when looking for completed work. Confirm the resulting execution
 through the execution API. Cancel unwanted pending work with
-`POST /flows/{flowId}/scheduled-runs/{scheduledRunId}/cancel`; inspect its
+`POST /routines/{flowId}/scheduled-runs/{scheduledRunId}/cancel`; inspect its
 response because cancellation may race dispatch.
 
 ## Batch
 
-Use `POST /flows/{flowId}/batches` with a saved idempotency key and approved items
+Use `POST /routines/{flowId}/batches` with a saved idempotency key and approved items
 matching the discovered schema. Show item count, inputs, authorized existing
 phone pool if required, parallelism, retries and side effects before starting.
 A batch multiplies paid work; do not purchase or provision phones for a test.
 On an empty pool or eligibility refusal, report the owner error rather than
 adding a device or bypassing admission.
 
-Record the batch ID. Monitor `GET /flows/{flowId}/batches/{batchId}` and paginate
+Record the batch ID. Monitor `GET /routines/{flowId}/batches/{batchId}` and paginate
 its `/items`. Read `/results` as `application/x-ndjson` (JSON Lines): one object
 per item in index order, without pagination. Inspect each item's execution and result;
 an accepted batch or successful subset does not establish total success. Use a
 bounded deadline for polling. Read `PATCH` semantics before suspend/resume and
-`POST /flows/{flowId}/batches/{batchId}/cancel` before cancellation. Suspending
+`POST /routines/{flowId}/batches/{batchId}/cancel` before cancellation. Suspending
 or cancelling a batch does not reverse side effects already completed. Do not
 retry the entire batch just because some items failed; inspect per-item results
 and the API's retry controls first. Clean up pending scheduled work and cancel

@@ -48,7 +48,7 @@ INVOCATION_ID=$(jq -er '.invocationId | select(type == "string" and length > 0)'
 printf 'INVOCATION_ID=%q\n' "$INVOCATION_ID" >> mobilerun-state.sh
 printf 'unset FIRE_KEY\n' >> mobilerun-state.sh
 unset FIRE_KEY
-curl --fail-with-body -sS "$BASE/flows/$FLOW_ID" -H @<(auth_header) > fire-health.json || exit 1
+curl --fail-with-body -sS "$BASE/routines/$FLOW_ID" -H @<(auth_header) > fire-health.json || exit 1
 jq '.data | {enabled,status,blockedAt}' fire-health.json
 if ! jq -e '.enqueuedCount > 0 or .deduplicated == true' fired.json > /dev/null; then
   printf 'No admitted executions; inspect blockedFlowCount and routine health\n'
@@ -56,7 +56,7 @@ if ! jq -e '.enqueuedCount > 0 or .deduplicated == true' fired.json > /dev/null;
 fi
 DEADLINE=$((SECONDS + 60))
 while :; do
-  curl --fail-with-body -sS "$BASE/executions?invocationId=$INVOCATION_ID" -H @<(auth_header) > invocation-executions.json || exit 1
+  curl --fail-with-body -sS "$BASE/routines/runs?invocationId=$INVOCATION_ID" -H @<(auth_header) > invocation-executions.json || exit 1
   jq -e '.items | length > 0' invocation-executions.json > /dev/null && break
   [ "$SECONDS" -lt "$DEADLINE" ] || { printf 'No execution visible yet\n' >&2; exit 1; }
   sleep 3

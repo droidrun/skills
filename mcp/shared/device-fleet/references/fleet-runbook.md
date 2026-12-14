@@ -15,7 +15,7 @@ Use **Phone or task in a country** in `mobilerun` for proxy selection, attachmen
 Follow the `mobile-tasks` task guidance for submission, uncertain submissions, and all status, summary, and evidence reads, including **Payment handoff**. Submit once per device and record the returned task ID.
 
 - When the task guidance permits polling, check existing IDs in rounds with increasing intervals (for example 5, 10, then 20 seconds, capped at 30), within the host's time budget. Hold the next batch if tasks are piling up.
-- A missing or null `streamUrl` is not proof the task or phone failed. If the viewer link fails or the phone is missing, report the last verified state and link [Devices](https://cloud.mobilerun.ai/devices).
+- A missing viewer link does not imply failure. If the viewer link fails or the phone is missing, report the last verified state and link [Devices](https://cloud.mobilerun.ai/devices).
 
 ## Cleanup and handoff
 

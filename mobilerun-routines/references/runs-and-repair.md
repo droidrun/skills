@@ -18,15 +18,15 @@ cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
 DEADLINE=$((SECONDS + 300))
 while :; do
-  curl --fail-with-body -sS "$BASE/executions/$EXECUTION_ID" -H @<(auth_header) > execution.json || exit 1
+  curl --fail-with-body -sS "$BASE/routines/runs/$EXECUTION_ID" -H @<(auth_header) > execution.json || exit 1
   jq -e --arg id "$EXECUTION_ID" '.data.id == $id' execution.json > /dev/null || exit 1
   jq -e '.data.finishedAt != null' execution.json > /dev/null && break
   [ "$SECONDS" -lt "$DEADLINE" ] || { printf 'Execution still running\n' >&2; exit 1; }
   sleep 3
 done
 jq '.data | {status,error,steps:[.result.steps[]? | {name,status,body}]}' execution.json
-curl --fail-with-body -sS "$BASE/executions?flowId=$FLOW_ID" -H @<(auth_header) | jq . || exit 1
-curl --fail-with-body -sS "$BASE/flows/$FLOW_ID" -H @<(auth_header) > flow-state.json || exit 1
+curl --fail-with-body -sS "$BASE/routines/runs?flowId=$FLOW_ID" -H @<(auth_header) | jq . || exit 1
+curl --fail-with-body -sS "$BASE/routines/$FLOW_ID" -H @<(auth_header) > flow-state.json || exit 1
 jq '.data | {enabled,status,blockedAt,lastFailureCode,consecutiveFailures}' flow-state.json
 )
 ```
@@ -51,7 +51,7 @@ cd "<absolute scratch path>" || exit 1
 MANUAL_KEY=${MANUAL_KEY:-$(new_key)}
 printf 'MANUAL_KEY=%q\n' "$MANUAL_KEY" >> mobilerun-state.sh
 jq -n --slurpfile payload payload.json '{payload:$payload[0]}' > manual-body.json
-curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/run" -H @<(auth_header) \
+curl --fail-with-body -sS "$BASE/routines/$FLOW_ID/run" -H @<(auth_header) \
   -H 'Content-Type: application/json' -H "Idempotency-Key: $MANUAL_KEY" \
   --data-binary @manual-body.json > manual-run.json || exit 1
 jq '.data' manual-run.json
@@ -67,7 +67,7 @@ investigation, not a success report. Use Test run for disabled routine testing.
 
 ## Diagnose, repair, re-test
 
-1. Read health from `GET /flows/$FLOW_ID`: `.data.status`, `blockedAt`,
+1. Read health from `GET /routines/$FLOW_ID`: `.data.status`, `blockedAt`,
    `lastFailureCode`, and `consecutiveFailures`, alongside `enabled`. Check also
    exposes `.data.gates.blocked`. Health is `healthy`, `failing`, or `blocked`.
    A blocked routine is excluded at admission and creates no skipped execution.
@@ -104,7 +104,7 @@ Inspect repair history separately; automatic repair is conditional, not guarante
 set -euo pipefail
 cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
-curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/repairs" -H @<(auth_header) | jq . || exit 1
+curl --fail-with-body -sS "$BASE/routines/$FLOW_ID/repairs" -H @<(auth_header) | jq . || exit 1
 )
 ```
 
@@ -153,11 +153,11 @@ routines created for this task**; retain the user's intended routine:
 set -euo pipefail
 cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
-curl --fail-with-body -sS -X PATCH "$BASE/flows/$FLOW_ID" -H @<(auth_header) \
+curl --fail-with-body -sS -X PATCH "$BASE/routines/$FLOW_ID" -H @<(auth_header) \
   -H 'Content-Type: application/json' -d '{"enabled":false}' | jq '.data' || exit 1
-curl --fail-with-body -sS -X DELETE "$BASE/flows/$FLOW_ID" -H @<(auth_header) || exit 1
-curl --fail-with-body -sS "$BASE/flows" -H @<(auth_header) | jq . || exit 1
-curl --fail-with-body -sS "$BASE/flows/capacity" -H @<(auth_header) | jq '.data' || exit 1
+curl --fail-with-body -sS -X DELETE "$BASE/routines/$FLOW_ID" -H @<(auth_header) || exit 1
+curl --fail-with-body -sS "$BASE/routines" -H @<(auth_header) | jq . || exit 1
+curl --fail-with-body -sS "$BASE/routines/capacity" -H @<(auth_header) | jq '.data' || exit 1
 )
 ```
 

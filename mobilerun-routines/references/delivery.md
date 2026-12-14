@@ -3,7 +3,7 @@
 Artifact delivery, function return values, and outcome notifications are
 separate. Ask where the user wants results and whether an external write is
 allowed. Execution history keeps each step's output by default: read its `body`
-in `GET /executions/{EXECUTION_ID}`. Saving state, uploading files, or configuring
+in `GET /routines/runs/{EXECUTION_ID}`. Saving state, uploading files, or configuring
 a delivery destination are opt-ins to choose with the user. For file creation,
 follow [Save files](https://docs.mobilerun.ai/routines/functions#save-files-files-upload)
 and fetch its current parameters from the catalog. An integration connection
@@ -17,7 +17,7 @@ connection readiness:
 set -euo pipefail
 cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
-curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/delivery-options" -H @<(auth_header) > delivery-options.json || exit 1
+curl --fail-with-body -sS "$BASE/routines/$FLOW_ID/delivery-options" -H @<(auth_header) > delivery-options.json || exit 1
 jq '.data' delivery-options.json
 )
 ```

@@ -37,7 +37,7 @@ Read this when device actions fail, API calls return unexpected errors, or the u
 
 **5. Screenshot returns 500 Internal Server Error**
 
-- **Symptom:** `GET /devices/{deviceId}/screenshot` returns `500`.
+- **Symptom:** `POST /devices/{deviceId}/screenshots` returns `500`.
 - **Cause:** The device may be in a bad state -- screen off, device locked, Portal app crashed, or a transient server-side error.
 - **Fix:**
   1. Verify the device is still `ready`: `GET /devices/{deviceId}`

@@ -21,6 +21,9 @@ schedule values use the payload alias returned in `template-context`'s
 `payloadAliases`, for example `{{event.payload.<field>}}`. Confirm with Check:
 an unresolved template is a validation error. Bind earlier outputs using the
 fetched output schemas and template context.
+Check can reject payload-schema details that document validation accepted (e.g.
+a JSON Schema `format`). Report it, show any constraint you remove, then rerun
+Check and Test run; never skip verification.
 
 ## An endpoint for a backend
 

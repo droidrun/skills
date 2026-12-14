@@ -22,6 +22,10 @@ Neither needs a phone unless the code uses one.
   `compute_api_key_invalid`, stop, show the error and ask which permissions to
   grant. Before any hosted run, read and truthfully report the pinned version's
   `apiKey` selection.
+- Fetch the public contract from `$BASE/openapi.json`; read `ComputeIssuedApiKey`,
+  the upload request schemas and operation descriptions. A 404 at a guessed URL
+  outside `$BASE` does not mean no contract exists. Never invent grants or widen
+  access without approval.
 - Fetch supported runtimes and validation results from the live API. Never invent
   runtime availability, permissions, limits, or prices.
 - Show the source, inputs, manifest and effects before uploading or running it.
@@ -53,6 +57,8 @@ or reset. Never use a fixed shared `/tmp` directory or repeat a relative `cd`.
 When switching between these skills, reuse this task's recorded scratch directory
 and setup. Source this setup in every later block. It stores no key; the harness
 supplies the environment in each process.
+Write files with a closed heredoc or an explicit source file; never a bare
+stdin-reading command like `cat > file`.
 
 ```bash
 (

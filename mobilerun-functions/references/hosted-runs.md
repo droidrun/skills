@@ -5,11 +5,17 @@ Continue after [authoring and source validation](functions.md).
 ## Upload and wait for a ready version
 
 The device-free example requests no API permissions (`apiKey.permissions: {}`).
-Omitting `apiKey` selects full access, not a no-key mode. The API can reject
-empty permissions with HTTP 422 `compute_api_key_invalid`: stop, show the error
-and ask the user which permissions to grant. Never retry by omitting `apiKey`
+Omitting `apiKey` selects full access, not a no-key mode. **Known API limitation:**
+the API currently rejects an empty permission map with HTTP 422
+`compute_api_key_invalid`. Stop, show the error and explain that this example
+cannot proceed with its empty grant. Let the user choose a concrete grant;
+do not prescribe an unused permission as minimal. Never retry by omitting `apiKey`
 or widening permissions. Keep this example blocked on that response; do not
 silently substitute another permission set.
+Fetch the public contract from `$BASE/openapi.json`; read `ComputeIssuedApiKey`,
+the upload request schemas and operation descriptions. A 404 at a guessed URL
+outside `$BASE` does not mean no contract exists. Never invent grants or widen
+access without approval.
 For code that needs platform APIs, derive the minimum required permissions from
 its declared requirements and the public API contract, then obtain approval;
 never default to a full-access key. The catalog-selected `runtimeVersion` from

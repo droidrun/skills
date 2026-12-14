@@ -55,6 +55,8 @@ or reset. Never use a fixed shared `/tmp` directory or repeat a relative `cd`.
 When switching between these skills, reuse this task's recorded scratch directory
 and setup. Source this setup in every later block. It stores no key; the harness
 supplies the environment in each process.
+Write files with a closed heredoc or an explicit source file; never a bare
+stdin-reading command like `cat > file`.
 
 ```bash
 (
@@ -120,7 +122,8 @@ empty result; neither generator is an extra hard requirement when the other exis
    [credits and usage](https://docs.mobilerun.ai/credits). Use the
    [task guide](https://docs.mobilerun.ai/tasks) for task options and
    [BYOK](https://docs.mobilerun.ai/byok) when the user supplies a model key.
-3. **Discover live contracts.** Fetch these before drafting. The schema is raw
+3. **Discover live contracts.** Public API contract: `$BASE/openapi.json` (`ComputeIssuedApiKey`, upload request schemas and operation descriptions); a 404 outside `$BASE` does not mean no contract exists; never invent grants or widen access without approval.
+   Fetch these before drafting. The schema is raw
    JSON Schema; the other responses have different envelopes. Read the complete
    saved schema and the entries you intend to use, including their input/output
    schemas and device requirements. Catalog pagination must be exhausted.
@@ -196,8 +199,8 @@ empty result; neither generator is an extra hard requirement when the other exis
 
 6. **Create disabled.** The document endpoint creates the trigger, actions,
    and disabled routine atomically. Do not add an invented `enabled` field to
-   the document. Before the **first** create, snapshot all action definitions
-   using the paginated [cleanup preparation](references/runs-and-repair.md#capacity-and-cleanup)
+   the document. Before the **first** create, snapshot created definitions from
+   `/actions`, not `/action-catalog`: they are different resources. Use the paginated [cleanup preparation](references/runs-and-repair.md#capacity-and-cleanup)
    block. Replacements also create new definitions. Save IDs and the canonical
    document.
 
@@ -223,7 +226,10 @@ empty result; neither generator is an extra hard requirement when the other exis
 
 7. **Check.** This checks configuration without executing steps, including
    referenced functions' owner access and version usability. Missing or not-ready
-   functions make validation invalid and Test run not ready. Review
+   functions make validation invalid and Test run not ready. Check can reject
+   payload-schema details that document validation accepted (e.g. a JSON Schema
+   `format`). Report it, show any constraint you remove, then rerun Check and
+   Test run; never skip verification. Review
    errors, warnings, gates, missing connections, and device requirements. A
    disabled routine may report `wouldFire: false`; inspect the reason. For a
    custom trigger, save the intended input object in `payload.json` and use it

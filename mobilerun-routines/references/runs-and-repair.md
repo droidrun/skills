@@ -7,7 +7,9 @@ separate. A successful API request proves acceptance; inspect the work's outcome
 
 Set `EXECUTION_ID` from verification, a manual run, or the invocation's execution
 list. Poll completion using `finishedAt`, with a bounded deadline. Inspect each
-step's error and output:
+step's error and output. Individual execution responses use a `data` envelope:
+assert `.data.id` first; never poll top-level fields such as `terminal` or
+`finishedAt`:
 
 ```bash
 (
@@ -17,6 +19,7 @@ cd "<absolute scratch path>" || exit 1
 DEADLINE=$((SECONDS + 300))
 while :; do
   curl --fail-with-body -sS "$BASE/executions/$EXECUTION_ID" -H @<(auth_header) > execution.json || exit 1
+  jq -e --arg id "$EXECUTION_ID" '.data.id == $id' execution.json > /dev/null || exit 1
   jq -e '.data.finishedAt != null' execution.json > /dev/null && break
   [ "$SECONDS" -lt "$DEADLINE" ] || { printf 'Execution still running\n' >&2; exit 1; }
   sleep 3

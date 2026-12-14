@@ -22,6 +22,7 @@ virtual environment, convert the saved JSON to YAML:
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
 python -m pip install PyYAML
 python - <<'PYTHON'
@@ -41,6 +42,7 @@ golden-path validation or the replace block:
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
 python - <<'PYTHON'
 import json
@@ -69,8 +71,9 @@ Save the current canonical document before editing:
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
-curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/document" -H @<(auth_header) > exported.json
+curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/document" -H @<(auth_header) > exported.json || exit 1
 jq '.data' exported.json > routine.json
 )
 ```
@@ -83,23 +86,25 @@ before omitting fields or settings.
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
 curl --fail-with-body -sS -X PATCH "$BASE/flows/$FLOW_ID" -H @<(auth_header) \
-  -H 'Content-Type: application/json' -d '{"enabled":false}' | jq '.data'
+  -H 'Content-Type: application/json' -d '{"enabled":false}' | jq '.data' || exit 1
 jq -n --slurpfile document routine.json '{document:$document[0]}' > document-body.json
 curl --fail-with-body -sS "$BASE/flows/document/validate" -H @<(auth_header) \
-  -H 'Content-Type: application/json' --data-binary @document-body.json > validation.json
+  -H 'Content-Type: application/json' --data-binary @document-body.json > validation.json || exit 1
 jq -e '.data.valid == true' validation.json
 curl --fail-with-body -sS -X PUT "$BASE/flows/$FLOW_ID/document" -H @<(auth_header) \
-  -H 'Content-Type: application/json' --data-binary @document-body.json | jq '.data.flow'
-curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/document" -H @<(auth_header) > replaced-document.json
+  -H 'Content-Type: application/json' --data-binary @document-body.json | jq '.data.flow' || exit 1
+curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/document" -H @<(auth_header) > replaced-document.json || exit 1
 jq '.data.on' replaced-document.json
 )
 ```
 
 Confirm the edited trigger in that exported document and Check's `nextFireTime`.
-Repeat Check → Test run after any change. For a blocked routine, guarded unblock
-comes next, followed by a fresh Test run before activation (see runs and repair).
+Repeat Check → Test run after any change, then activate with that successful
+verification. Fresh verified activation also clears an existing block (see runs
+and repair).
 If the API reports a shared trigger, an agent-managed routine, or unsupported
 stored behavior, stop that replacement path. Preserve the routine and report the conflict; do not
 silently clone it, detach it, or remove unsupported behavior.

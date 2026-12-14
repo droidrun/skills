@@ -15,8 +15,9 @@ connection readiness:
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
-curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/delivery-options" -H @<(auth_header) > delivery-options.json
+curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/delivery-options" -H @<(auth_header) > delivery-options.json || exit 1
 jq '.data' delivery-options.json
 )
 ```
@@ -34,11 +35,12 @@ destination is missing. Fetch step parameters from the live action catalog.
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
 PAGE=1
 : > webhooks.ndjson
 while :; do
-  curl --fail-with-body -sS "$BASE/webhooks?page=$PAGE&pageSize=100" -H @<(auth_header) > webhooks-page.json
+  curl --fail-with-body -sS "$BASE/webhooks?page=$PAGE&pageSize=100" -H @<(auth_header) > webhooks-page.json || exit 1
   jq -c '.items[]' webhooks-page.json >> webhooks.ndjson
   [ "$(jq -r '.pagination.hasNext' webhooks-page.json)" = true ] || break
   PAGE=$((PAGE + 1))

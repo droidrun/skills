@@ -4,7 +4,8 @@ A monorepo of Mobilerun agent skills and OpenClaw plugins.
 
 ## Available Skills
 
-- [mobilerun-routines](./mobilerun-routines) — Build, verify, schedule, and repair routines, Serverless Functions, and sandboxes.
+- [mobilerun-functions](./mobilerun-functions) — Write, test, upload, version, and run Serverless Functions; use temporary sandboxes.
+- [mobilerun-routines](./mobilerun-routines) — Build, verify, schedule, and repair routines, including triggers, batches, and delivery.
 - [mobilerun](./mcp/shared/mobilerun) — Discover the tools exposed by the current connection and find the right Mobilerun capability or Cloud fallback.
 - [onboarding](./mcp/shared/onboarding) — Verify a Mobilerun connection and get to the first authorized device.
 - [mobile-tasks](./mcp/shared/mobile-tasks) — Use a ready device, run and follow tasks, and check feature requirements.
@@ -13,6 +14,30 @@ A monorepo of Mobilerun agent skills and OpenClaw plugins.
 - [secure-credentials](./mcp/shared/secure-credentials) — Handle app credentials without exposing secrets in chat or task instructions.
 - [grounded-extraction](./mcp/shared/grounded-extraction) — Extract data from observed app content and report what could not be verified.
 - [ui-controls](./mcp/shared/ui-controls) — Specify precise UI actions in tasks and verify the result when manual control is allowed.
+
+### [mobilerun-functions](./mobilerun-functions)
+
+Write, inspect, test, upload, version, and run typed Python Serverless Functions; inspect logs and use temporary sandboxes.
+
+**Install via the skills CLI:**
+```bash
+npx skills add droidrun/skills --skill mobilerun-functions
+```
+
+**Or download the skill directly:**
+[mobilerun-functions.skill](https://github.com/droidrun/skills/releases/latest/download/mobilerun-functions.skill)
+
+### [mobilerun-routines](./mobilerun-routines)
+
+Discover, draft, validate, Check, Test run, activate, and repair routines with schedules, authenticated triggers, batches, and delivery.
+
+**Install via the skills CLI:**
+```bash
+npx skills add droidrun/skills --skill mobilerun-routines
+```
+
+**Or download the skill directly:**
+[mobilerun-routines.skill](https://github.com/droidrun/skills/releases/latest/download/mobilerun-routines.skill)
 
 ### [mobilerun-framework](./mobilerun-framework)
 
@@ -126,6 +151,12 @@ The `.skill` zip files are built automatically on every push to `master` and att
 ```
 ├── README.md
 ├── .github/workflows/           # auto-packaging + mobile-harness sync
+├── mobilerun-functions/
+│   ├── SKILL.md
+│   └── references/
+├── mobilerun-routines/
+│   ├── SKILL.md
+│   └── references/
 ├── mobilerun-framework/
 │   ├── SKILL.md
 │   └── references/

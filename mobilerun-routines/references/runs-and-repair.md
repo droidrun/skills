@@ -7,21 +7,26 @@ separate. A successful API request proves acceptance; inspect the work's outcome
 
 Set `EXECUTION_ID` from verification, a manual run, or the invocation's execution
 list. Poll completion using `finishedAt`, with a bounded deadline. Inspect each
-step's error and output:
+step's error and output. Individual execution responses use a `data` envelope:
+assert `.data.id` first; never poll top-level fields such as `terminal` or
+`finishedAt`:
 
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
 DEADLINE=$((SECONDS + 300))
-until curl --fail-with-body -sS "$BASE/executions/$EXECUTION_ID" -H @<(auth_header) > execution.json \
-  && jq -e '.data.finishedAt != null' execution.json > /dev/null; do
+while :; do
+  curl --fail-with-body -sS "$BASE/executions/$EXECUTION_ID" -H @<(auth_header) > execution.json || exit 1
+  jq -e --arg id "$EXECUTION_ID" '.data.id == $id' execution.json > /dev/null || exit 1
+  jq -e '.data.finishedAt != null' execution.json > /dev/null && break
   [ "$SECONDS" -lt "$DEADLINE" ] || { printf 'Execution still running\n' >&2; exit 1; }
   sleep 3
 done
 jq '.data | {status,error,steps:[.result.steps[]? | {name,status,body}]}' execution.json
-curl --fail-with-body -sS "$BASE/executions?flowId=$FLOW_ID" -H @<(auth_header) | jq .
-curl --fail-with-body -sS "$BASE/flows/$FLOW_ID" -H @<(auth_header) > flow-state.json
+curl --fail-with-body -sS "$BASE/executions?flowId=$FLOW_ID" -H @<(auth_header) | jq . || exit 1
+curl --fail-with-body -sS "$BASE/flows/$FLOW_ID" -H @<(auth_header) > flow-state.json || exit 1
 jq '.data | {enabled,status,blockedAt,lastFailureCode,consecutiveFailures}' flow-state.json
 )
 ```
@@ -35,20 +40,25 @@ polling rather than asserting no work happened. Page through history when needed
 
 After verified activation, a manual live run uses this route. It can also start
 a scheduled routine immediately. Custom payloads must match its input schema;
-scheduled routines use their stored inputs. This can fan out over bound devices.
+scheduled payload fields overlay stored inputs for this run, preserving other
+stored fields. Send `{}` to test stored inputs unchanged. This can fan out over bound devices.
 
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
-MANUAL_KEY=$(uuidgen)
+MANUAL_KEY=${MANUAL_KEY:-$(new_key)}
+printf 'MANUAL_KEY=%q\n' "$MANUAL_KEY" >> mobilerun-state.sh
 jq -n --slurpfile payload payload.json '{payload:$payload[0]}' > manual-body.json
 curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/run" -H @<(auth_header) \
   -H 'Content-Type: application/json' -H "Idempotency-Key: $MANUAL_KEY" \
-  --data-binary @manual-body.json > manual-run.json
+  --data-binary @manual-body.json > manual-run.json || exit 1
 jq '.data' manual-run.json
-EXECUTION_ID=$(jq -er '.data.executionIds[0]' manual-run.json)
+EXECUTION_ID=$(jq -er '.data.executionIds[0] | select(type == "string" and length > 0)' manual-run.json) || exit 1
 printf 'EXECUTION_ID=%q\n' "$EXECUTION_ID" >> mobilerun-state.sh
+printf 'unset MANUAL_KEY\n' >> mobilerun-state.sh
+unset MANUAL_KEY
 )
 ```
 
@@ -60,58 +70,46 @@ investigation, not a success report. Use Test run for disabled routine testing.
 1. Read health from `GET /flows/$FLOW_ID`: `.data.status`, `blockedAt`,
    `lastFailureCode`, and `consecutiveFailures`, alongside `enabled`. Check also
    exposes `.data.gates.blocked`. Health is `healthy`, `failing`, or `blocked`.
-   A blocked routine admits then skips new runs (`skipped`, "Flow is blocked"),
-   even if fire reports `enqueuedCount: 1`. Find the cause in the last `failed`
-   execution that started at or before `blockedAt`, rather than the latest
-   skipped run. Its `finishedAt` may fall just after the block was recorded.
-   Preserve that response before changing health. For a function step, read
+   A blocked routine is excluded at admission and creates no skipped execution.
+   Inspect fire's optional `blockedFlowCount` and routine health. Poll only
+   admitted executions. Find the cause in the last failed execution associated
+   with the block and preserve its details before changing health.
+   For a function step, read
    `stdout`, `stderr`, `errorCode`, and `errorText` from the execution's step body.
    Routine-started function runs are unavailable on the direct-run routes; their
    logs are retained only when the routine's log setting is on.
 2. Pause recurring work before changing it. Export its canonical document as
    a backup ([documents](documents.md)). Separate invalid inputs, stale/deleted
    function versions, device issues, missing connections, and capacity errors.
-   Check does not prove referenced functions or devices still exist.
+   Check validates referenced functions' owner access and version usability;
+   missing/not-ready functions are invalid and Test run is not ready. Check
+   does not execute steps or prove business success.
 3. Refresh live contracts, fix the smallest cause, show the change, validate,
    and replace while disabled. Never broaden permissions or purchase resources
    to conceal a failure. Treat authentication failures as a user action.
 4. Check and Test run again. Verification does not update live health; inspect
    the actual execution and require success before continuing.
-5. After the fixed document passes Test run: **unblock only if blocked**. If
-   unblocked, repeat Test run and wait for success, then activate with that
-   fresh execution ID. Unblocking changes the routine and can make the earlier
-   verification stale. Confirm `enabled: true` and `status: healthy` afterward;
-   activation does not clear a block. If unblocking returns `still_broken`, fix
-   the cause and re-test before trying again. On activation `verification_stale`,
-   repeat Check and Test run, then use the fresh execution ID.
+5. After the fixed document passes Test run, activate with that successful
+   verification execution ID. Fresh verified activation clears an existing block
+   atomically after bound-device existence checks. An unavailable device returns
+   `400 still_broken` and keeps the block: fix it, then Check and Test run again.
+   A block or graph change after verification began can return
+   `verification_stale`; repeat Check and Test run and use the fresh execution ID.
+   No separate unblock or second verification is needed before activation.
 
 Inspect repair history separately; automatic repair is conditional, not guaranteed:
 
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
-curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/repairs" -H @<(auth_header) | jq .
+curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/repairs" -H @<(auth_header) | jq . || exit 1
 )
 ```
 
-Only after fixing the cause and passing Test run, run this guarded unblock.
-If the routine is not blocked, it does nothing. Unblocking resets failure
-counters; never use it to make an unfixed `failing` routine look healthy.
-
-```bash
-(
-set -euo pipefail
-. ./mobilerun-env.sh
-curl --fail-with-body -sS "$BASE/flows/$FLOW_ID" -H @<(auth_header) > health-before-unblock.json
-if jq -e '.data.status == "blocked"' health-before-unblock.json > /dev/null; then
-  curl --fail-with-body -sS -X POST "$BASE/flows/$FLOW_ID/unblock" -H @<(auth_header) \
-    | jq '.data | {status,blockedAt}'
-fi
-)
-```
-
-Do not unblock repeatedly without fixing the cause. If an agent-managed routine
+Use verified activation above for repair; do not clear failure counters to make
+an unfixed routine look healthy. If an agent-managed routine
 needs a new deployed version, use its owner/agent workflow; do not force owner
 replacement. Report an unresolved error with its IDs and observed response.
 
@@ -131,12 +129,13 @@ create action definitions, including definitions retained after replacements.
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
 if [ ! -f actions-before.json ]; then
   PAGE=1
   : > actions-before.ndjson
   while :; do
-    curl --fail-with-body -sS "$BASE/actions?page=$PAGE&pageSize=100" -H @<(auth_header) > actions-page.json
+    curl --fail-with-body -sS "$BASE/actions?page=$PAGE&pageSize=100" -H @<(auth_header) > actions-page.json || exit 1
     jq -c '.items[]' actions-page.json >> actions-before.ndjson
     [ "$(jq -r '.pagination.hasNext' actions-page.json)" = true ] || break
     PAGE=$((PAGE + 1))
@@ -152,12 +151,13 @@ routines created for this task**; retain the user's intended routine:
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
 curl --fail-with-body -sS -X PATCH "$BASE/flows/$FLOW_ID" -H @<(auth_header) \
-  -H 'Content-Type: application/json' -d '{"enabled":false}' | jq '.data'
-curl --fail-with-body -sS -X DELETE "$BASE/flows/$FLOW_ID" -H @<(auth_header)
-curl --fail-with-body -sS "$BASE/flows" -H @<(auth_header) | jq .
-curl --fail-with-body -sS "$BASE/flows/capacity" -H @<(auth_header) | jq '.data'
+  -H 'Content-Type: application/json' -d '{"enabled":false}' | jq '.data' || exit 1
+curl --fail-with-body -sS -X DELETE "$BASE/flows/$FLOW_ID" -H @<(auth_header) || exit 1
+curl --fail-with-body -sS "$BASE/flows" -H @<(auth_header) | jq . || exit 1
+curl --fail-with-body -sS "$BASE/flows/capacity" -H @<(auth_header) | jq '.data' || exit 1
 )
 ```
 
@@ -166,8 +166,9 @@ Delete the saved test trigger only after confirming no retained routine uses it:
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
-curl --fail-with-body -sS -X DELETE "$BASE/triggers/$TRIGGER_ID" -H @<(auth_header)
+curl --fail-with-body -sS -X DELETE "$BASE/triggers/$TRIGGER_ID" -H @<(auth_header) || exit 1
 )
 ```
 
@@ -176,11 +177,12 @@ Fetch every current action page and compute new IDs relative to the snapshot:
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
 PAGE=1
 : > actions-after.ndjson
 while :; do
-  curl --fail-with-body -sS "$BASE/actions?page=$PAGE&pageSize=100" -H @<(auth_header) > actions-page.json
+  curl --fail-with-body -sS "$BASE/actions?page=$PAGE&pageSize=100" -H @<(auth_header) > actions-page.json || exit 1
   jq -c '.items[]' actions-page.json >> actions-after.ndjson
   [ "$(jq -r '.pagination.hasNext' actions-page.json)" = true ] || break
   PAGE=$((PAGE + 1))
@@ -201,12 +203,16 @@ and is unused by every routine you keep. Set `ACTION_ID` to one confirmed ID in
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
 jq -e --arg id "$ACTION_ID" 'any(.[]; .id == $id)' action-candidates.json > /dev/null
-curl --fail-with-body -sS -X DELETE "$BASE/actions/$ACTION_ID" -H @<(auth_header)
+curl --fail-with-body -sS -X DELETE "$BASE/actions/$ACTION_ID" -H @<(auth_header) || exit 1
 )
 ```
 
 List again to confirm the deleted IDs are absent. Keep the user's retained
-routine, function versions, connections, and devices intact.
+routine, function versions, connections, and devices intact. Deletion removes
+disposable routines, triggers, actions and functions; execution history and system
+log files may be retained by the service until expiry. Report non-deletable
+records and their expiry when available instead of claiming nothing remains.
 More depth: https://docs.mobilerun.ai/routines/runs.

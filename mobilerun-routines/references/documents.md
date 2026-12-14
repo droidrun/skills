@@ -22,6 +22,7 @@ virtual environment, convert the saved JSON to YAML:
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
 python -m pip install PyYAML
 python - <<'PYTHON'
@@ -41,6 +42,7 @@ golden-path validation or the replace block:
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
 python - <<'PYTHON'
 import json
@@ -69,8 +71,9 @@ Save the current canonical document before editing:
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
-curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/document" -H @<(auth_header) > exported.json
+curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/document" -H @<(auth_header) > exported.json || exit 1
 jq '.data' exported.json > routine.json
 )
 ```
@@ -83,16 +86,17 @@ before omitting fields or settings.
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
 curl --fail-with-body -sS -X PATCH "$BASE/flows/$FLOW_ID" -H @<(auth_header) \
-  -H 'Content-Type: application/json' -d '{"enabled":false}' | jq '.data'
+  -H 'Content-Type: application/json' -d '{"enabled":false}' | jq '.data' || exit 1
 jq -n --slurpfile document routine.json '{document:$document[0]}' > document-body.json
 curl --fail-with-body -sS "$BASE/flows/document/validate" -H @<(auth_header) \
-  -H 'Content-Type: application/json' --data-binary @document-body.json > validation.json
+  -H 'Content-Type: application/json' --data-binary @document-body.json > validation.json || exit 1
 jq -e '.data.valid == true' validation.json
 curl --fail-with-body -sS -X PUT "$BASE/flows/$FLOW_ID/document" -H @<(auth_header) \
-  -H 'Content-Type: application/json' --data-binary @document-body.json | jq '.data.flow'
-curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/document" -H @<(auth_header) > replaced-document.json
+  -H 'Content-Type: application/json' --data-binary @document-body.json | jq '.data.flow' || exit 1
+curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/document" -H @<(auth_header) > replaced-document.json || exit 1
 jq '.data.on' replaced-document.json
 )
 ```

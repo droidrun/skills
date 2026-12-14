@@ -44,14 +44,26 @@ versioned Python code; it can run alone or as a step.
 Base URL: `https://api.mobilerun.ai/v1`; authenticate with the securely supplied
 `MOBILERUN_API_KEY` environment value. If missing, direct the user to
 https://cloud.mobilerun.ai/api-keys; never ask for the key in chat.
-Run Bash with `curl` and `jq` in one private scratch directory. Shell state may
-be lost between calls: write this setup once and source it in **every** command.
-It stores no key; the harness supplies the environment in each process.
+Run all Bash blocks with **bash**, regardless of the agent tool's default
+shell: write each block to a private script file (mode 0600), then run
+`bash <file>`. Replace `<absolute project path>` below with the current project's
+absolute path. Run setup once: it creates one unique scratch directory under
+that project and prints its absolute path. Record that path and substitute it
+for `<absolute scratch path>` in every later block, including references.
+Begin every block with its absolute `cd ... || exit 1`; shell cwd may persist
+or reset. Never use a fixed shared `/tmp` directory or repeat a relative `cd`.
+When switching between these skills, reuse this task's recorded scratch directory
+and setup. Source this setup in every later block. It stores no key; the harness
+supplies the environment in each process.
 
 ```bash
 (
 set -euo pipefail
+cd "<absolute project path>" || exit 1
 umask 077
+SCRATCH_DIR=$(mktemp -d "$PWD/.mobilerun-XXXXXXXX") || exit 1
+cd "$SCRATCH_DIR" || exit 1
+printf 'Scratch directory: %s\n' "$PWD"
 cat > ./mobilerun-env.sh <<'ENV'
 BASE=https://api.mobilerun.ai/v1
 umask 077
@@ -69,8 +81,12 @@ ENV
 )
 ```
 
-Each following block is a separate subshell with `set -euo pipefail`; failure
-stops that block. Preserve response files privately. Save existing resource IDs
+Each following block is a separate Bash subshell with `set -euo pipefail`.
+Check HTTP success (`curl --fail-with-body ... || exit 1`) and extract a nonempty
+ID with `jq -er` before saving state or polling. A failed POST or non-transient
+4xx stops the block: show the saved error, do not advance or broaden permissions.
+Only explicitly documented transient responses may be polled within a deadline.
+Preserve response files privately. Save existing resource IDs
 with `printf 'FUNCTION_ID=%q\n' "$FUNCTION_ID" >> mobilerun-state.sh` (or its
 corresponding ID name). Never save the API key in either file.
 The header helper passes the key through a file descriptor, outside curl's
@@ -112,14 +128,15 @@ empty result; neither generator is an extra hard requirement when the other exis
    ```bash
    (
    set -euo pipefail
+   cd "<absolute scratch path>" || exit 1
    . ./mobilerun-env.sh
-   curl --fail-with-body -sS "$BASE/flows/document-schema" -H @<(auth_header) > schema.json
-   curl --fail-with-body -sS "$BASE/flows/template-context" -H @<(auth_header) > context.json
-   curl --fail-with-body -sS "$BASE/flows/capacity" -H @<(auth_header) | jq .
+   curl --fail-with-body -sS "$BASE/flows/document-schema" -H @<(auth_header) > schema.json || exit 1
+   curl --fail-with-body -sS "$BASE/flows/template-context" -H @<(auth_header) > context.json || exit 1
+   curl --fail-with-body -sS "$BASE/flows/capacity" -H @<(auth_header) | jq . || exit 1
    PAGE=1
    : > catalog.ndjson
    while :; do
-     curl --fail-with-body -sS "$BASE/action-catalog?page=$PAGE&pageSize=100" -H @<(auth_header) > catalog-page.json
+     curl --fail-with-body -sS "$BASE/action-catalog?page=$PAGE&pageSize=100" -H @<(auth_header) > catalog-page.json || exit 1
      jq -c '.items[]' catalog-page.json >> catalog.ndjson
      [ "$(jq -r '.pagination.hasNext' catalog-page.json)" = true ] || break
      PAGE=$((PAGE + 1))
@@ -135,8 +152,9 @@ empty result; neither generator is an extra hard requirement when the other exis
    ```bash
    (
    set -euo pipefail
+   cd "<absolute scratch path>" || exit 1
    . ./mobilerun-env.sh
-   curl --fail-with-body -sS "$BASE/flows/document-schema?profile=agent_routine" -H @<(auth_header) > agent-schema.json
+   curl --fail-with-body -sS "$BASE/flows/document-schema?profile=agent_routine" -H @<(auth_header) > agent-schema.json || exit 1
    )
    ```
 
@@ -147,8 +165,18 @@ empty result; neither generator is an extra hard requirement when the other exis
    Load `mobilerun-functions` when code is needed and read
    [delivery](references/delivery.md) for output destinations. For a function step,
    read its full catalog `paramsSchema` and `outputSchema`; bind the uploaded
-   function ID, a pinned ready version, and tested input in that shape. Bind templates
-   only to paths discovered in `context.json` and the chosen output schema.
+   function ID, a pinned ready version, and tested input in that shape. Before
+   binding or reusing it, read that version's manifest, input/output schemas and
+   `apiKey` selection; follow `mobilerun-functions` permission rules before any
+   hosted run, including Test run. Confirm every requested target host, including
+   later URL inputs and redirects, is covered. For network code and URL inputs, follow `mobilerun-functions` to
+   declare approved hosts, explain that only declared hosts are reachable, and
+   ask which hosts to allow. Revise the dependency before drafting an incompatible
+   routine. Bind templates only to paths discovered in `context.json` and the
+   chosen output schema.
+   **Before create, show the user** the full proposed document, schedule and
+   IANA timezone, inputs, pinned function dependencies, output destination and
+   effects. Resolve missing choices or approvals before the create step.
 5. **Validate without writing.** Wrap the parsed document object in
    `document`; parse YAML locally before sending JSON. Resolve all errors and review
    warnings before continuing.
@@ -156,10 +184,11 @@ empty result; neither generator is an extra hard requirement when the other exis
    ```bash
    (
    set -euo pipefail
+   cd "<absolute scratch path>" || exit 1
    . ./mobilerun-env.sh
    jq -n --slurpfile document routine.json '{document:$document[0]}' > document-body.json
    curl --fail-with-body -sS "$BASE/flows/document/validate" -H @<(auth_header) \
-     -H 'Content-Type: application/json' --data-binary @document-body.json > validation.json
+     -H 'Content-Type: application/json' --data-binary @document-body.json > validation.json || exit 1
    jq '.data' validation.json
    jq -e '.data.valid == true' validation.json
    )
@@ -175,14 +204,15 @@ empty result; neither generator is an extra hard requirement when the other exis
    ```bash
    (
    set -euo pipefail
+   cd "<absolute scratch path>" || exit 1
    . ./mobilerun-env.sh
    CREATE_KEY=${CREATE_KEY:-$(new_key)}
    printf 'CREATE_KEY=%q\n' "$CREATE_KEY" >> mobilerun-state.sh
    curl --fail-with-body -sS "$BASE/flows/document" -H @<(auth_header) \
      -H 'Content-Type: application/json' -H "Idempotency-Key: $CREATE_KEY" \
-     --data-binary @document-body.json > created.json
-   FLOW_ID=$(jq -er '.data.flow.id' created.json)
-   TRIGGER_ID=$(jq -er '.data.flow.triggerId' created.json)
+     --data-binary @document-body.json > created.json || exit 1
+   FLOW_ID=$(jq -er '.data.flow.id | select(type == "string" and length > 0)' created.json) || exit 1
+   TRIGGER_ID=$(jq -er '.data.flow.triggerId | select(type == "string" and length > 0)' created.json) || exit 1
    printf 'FLOW_ID=%q\nTRIGGER_ID=%q\n' "$FLOW_ID" "$TRIGGER_ID" >> mobilerun-state.sh
    printf 'unset CREATE_KEY\n' >> mobilerun-state.sh
    unset CREATE_KEY
@@ -205,11 +235,12 @@ empty result; neither generator is an extra hard requirement when the other exis
    ```bash
    (
    set -euo pipefail
+   cd "<absolute scratch path>" || exit 1
    . ./mobilerun-env.sh
    if [ ! -f payload.json ]; then printf '{}\n' > payload.json; fi
    jq -n --slurpfile payload payload.json '{payload:$payload[0]}' > check-body.json
    curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/dry-run" -H @<(auth_header) \
-     -H 'Content-Type: application/json' --data-binary @check-body.json > check.json
+     -H 'Content-Type: application/json' --data-binary @check-body.json > check.json || exit 1
    jq '.data' check.json
    jq -e '.data.validation.valid == true and .data.testRun.ready == true' check.json
    )
@@ -225,15 +256,16 @@ empty result; neither generator is an extra hard requirement when the other exis
    ```bash
    (
    set -euo pipefail
+   cd "<absolute scratch path>" || exit 1
    . ./mobilerun-env.sh
    VERIFY_KEY=${VERIFY_KEY:-$(new_key)}
    printf 'VERIFY_KEY=%q\n' "$VERIFY_KEY" >> mobilerun-state.sh
    jq -n --arg invocation "$VERIFY_KEY" --slurpfile payload payload.json \
      '{invocationId:$invocation,payload:$payload[0]}' > verify-body.json
    curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/verify" -H @<(auth_header) \
-     -H 'Content-Type: application/json' --data-binary @verify-body.json > verification.json
+     -H 'Content-Type: application/json' --data-binary @verify-body.json > verification.json || exit 1
    jq '.data' verification.json
-   EXECUTION_ID=$(jq -er '.data.executionId' verification.json)
+   EXECUTION_ID=$(jq -er '.data.executionId | select(type == "string" and length > 0)' verification.json) || exit 1
    printf 'EXECUTION_ID=%q\n' "$EXECUTION_ID" >> mobilerun-state.sh
    printf 'unset VERIFY_KEY\n' >> mobilerun-state.sh
    unset VERIFY_KEY
@@ -252,18 +284,21 @@ empty result; neither generator is an extra hard requirement when the other exis
    ```bash
    (
    set -euo pipefail
+   cd "<absolute scratch path>" || exit 1
    . ./mobilerun-env.sh
    jq -n --arg id "$EXECUTION_ID" '{verificationExecutionId:$id}' > activate-body.json
    curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/activate" -H @<(auth_header) \
-     -H 'Content-Type: application/json' --data-binary @activate-body.json | jq '.data'
-   curl --fail-with-body -sS "$BASE/flows/$FLOW_ID" -H @<(auth_header) > activated.json
+     -H 'Content-Type: application/json' --data-binary @activate-body.json | jq '.data' || exit 1
+   curl --fail-with-body -sS "$BASE/flows/$FLOW_ID" -H @<(auth_header) > activated.json || exit 1
    jq -e '.data.enabled == true and .data.status == "healthy"' activated.json
    )
    ```
 
 10. **Report and watch.** Return the routine ID, enabled state, timing/timezone
     or authenticated start route, tested input and observed result, and delivery
-    status. Distinguish the verification run from a real scheduled/custom run.
+    status. Expand and report the actual verification and live execution IDs,
+    never shell variable names. Distinguish verification from a real
+    scheduled/custom run.
     Do not promise delivery from a function's return value alone. Watch executions
     and health; pause and repair failures using the reference. Remove disposable
     artifacts after tests.

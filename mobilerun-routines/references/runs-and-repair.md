@@ -12,16 +12,18 @@ step's error and output:
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
 DEADLINE=$((SECONDS + 300))
-until curl --fail-with-body -sS "$BASE/executions/$EXECUTION_ID" -H @<(auth_header) > execution.json \
-  && jq -e '.data.finishedAt != null' execution.json > /dev/null; do
+while :; do
+  curl --fail-with-body -sS "$BASE/executions/$EXECUTION_ID" -H @<(auth_header) > execution.json || exit 1
+  jq -e '.data.finishedAt != null' execution.json > /dev/null && break
   [ "$SECONDS" -lt "$DEADLINE" ] || { printf 'Execution still running\n' >&2; exit 1; }
   sleep 3
 done
 jq '.data | {status,error,steps:[.result.steps[]? | {name,status,body}]}' execution.json
-curl --fail-with-body -sS "$BASE/executions?flowId=$FLOW_ID" -H @<(auth_header) | jq .
-curl --fail-with-body -sS "$BASE/flows/$FLOW_ID" -H @<(auth_header) > flow-state.json
+curl --fail-with-body -sS "$BASE/executions?flowId=$FLOW_ID" -H @<(auth_header) | jq . || exit 1
+curl --fail-with-body -sS "$BASE/flows/$FLOW_ID" -H @<(auth_header) > flow-state.json || exit 1
 jq '.data | {enabled,status,blockedAt,lastFailureCode,consecutiveFailures}' flow-state.json
 )
 ```
@@ -41,15 +43,16 @@ stored fields. Send `{}` to test stored inputs unchanged. This can fan out over 
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
 MANUAL_KEY=${MANUAL_KEY:-$(new_key)}
 printf 'MANUAL_KEY=%q\n' "$MANUAL_KEY" >> mobilerun-state.sh
 jq -n --slurpfile payload payload.json '{payload:$payload[0]}' > manual-body.json
 curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/run" -H @<(auth_header) \
   -H 'Content-Type: application/json' -H "Idempotency-Key: $MANUAL_KEY" \
-  --data-binary @manual-body.json > manual-run.json
+  --data-binary @manual-body.json > manual-run.json || exit 1
 jq '.data' manual-run.json
-EXECUTION_ID=$(jq -er '.data.executionIds[0]' manual-run.json)
+EXECUTION_ID=$(jq -er '.data.executionIds[0] | select(type == "string" and length > 0)' manual-run.json) || exit 1
 printf 'EXECUTION_ID=%q\n' "$EXECUTION_ID" >> mobilerun-state.sh
 printf 'unset MANUAL_KEY\n' >> mobilerun-state.sh
 unset MANUAL_KEY
@@ -96,8 +99,9 @@ Inspect repair history separately; automatic repair is conditional, not guarante
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
-curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/repairs" -H @<(auth_header) | jq .
+curl --fail-with-body -sS "$BASE/flows/$FLOW_ID/repairs" -H @<(auth_header) | jq . || exit 1
 )
 ```
 
@@ -122,12 +126,13 @@ create action definitions, including definitions retained after replacements.
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
 if [ ! -f actions-before.json ]; then
   PAGE=1
   : > actions-before.ndjson
   while :; do
-    curl --fail-with-body -sS "$BASE/actions?page=$PAGE&pageSize=100" -H @<(auth_header) > actions-page.json
+    curl --fail-with-body -sS "$BASE/actions?page=$PAGE&pageSize=100" -H @<(auth_header) > actions-page.json || exit 1
     jq -c '.items[]' actions-page.json >> actions-before.ndjson
     [ "$(jq -r '.pagination.hasNext' actions-page.json)" = true ] || break
     PAGE=$((PAGE + 1))
@@ -143,12 +148,13 @@ routines created for this task**; retain the user's intended routine:
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
 curl --fail-with-body -sS -X PATCH "$BASE/flows/$FLOW_ID" -H @<(auth_header) \
-  -H 'Content-Type: application/json' -d '{"enabled":false}' | jq '.data'
-curl --fail-with-body -sS -X DELETE "$BASE/flows/$FLOW_ID" -H @<(auth_header)
-curl --fail-with-body -sS "$BASE/flows" -H @<(auth_header) | jq .
-curl --fail-with-body -sS "$BASE/flows/capacity" -H @<(auth_header) | jq '.data'
+  -H 'Content-Type: application/json' -d '{"enabled":false}' | jq '.data' || exit 1
+curl --fail-with-body -sS -X DELETE "$BASE/flows/$FLOW_ID" -H @<(auth_header) || exit 1
+curl --fail-with-body -sS "$BASE/flows" -H @<(auth_header) | jq . || exit 1
+curl --fail-with-body -sS "$BASE/flows/capacity" -H @<(auth_header) | jq '.data' || exit 1
 )
 ```
 
@@ -157,8 +163,9 @@ Delete the saved test trigger only after confirming no retained routine uses it:
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
-curl --fail-with-body -sS -X DELETE "$BASE/triggers/$TRIGGER_ID" -H @<(auth_header)
+curl --fail-with-body -sS -X DELETE "$BASE/triggers/$TRIGGER_ID" -H @<(auth_header) || exit 1
 )
 ```
 
@@ -167,11 +174,12 @@ Fetch every current action page and compute new IDs relative to the snapshot:
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
 PAGE=1
 : > actions-after.ndjson
 while :; do
-  curl --fail-with-body -sS "$BASE/actions?page=$PAGE&pageSize=100" -H @<(auth_header) > actions-page.json
+  curl --fail-with-body -sS "$BASE/actions?page=$PAGE&pageSize=100" -H @<(auth_header) > actions-page.json || exit 1
   jq -c '.items[]' actions-page.json >> actions-after.ndjson
   [ "$(jq -r '.pagination.hasNext' actions-page.json)" = true ] || break
   PAGE=$((PAGE + 1))
@@ -192,12 +200,16 @@ and is unused by every routine you keep. Set `ACTION_ID` to one confirmed ID in
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
 jq -e --arg id "$ACTION_ID" 'any(.[]; .id == $id)' action-candidates.json > /dev/null
-curl --fail-with-body -sS -X DELETE "$BASE/actions/$ACTION_ID" -H @<(auth_header)
+curl --fail-with-body -sS -X DELETE "$BASE/actions/$ACTION_ID" -H @<(auth_header) || exit 1
 )
 ```
 
 List again to confirm the deleted IDs are absent. Keep the user's retained
-routine, function versions, connections, and devices intact.
+routine, function versions, connections, and devices intact. Deletion removes
+disposable routines, triggers, actions and functions; execution history and system
+log files may be retained by the service until expiry. Report non-deletable
+records and their expiry when available instead of claiming nothing remains.
 More depth: https://docs.mobilerun.ai/routines/runs.

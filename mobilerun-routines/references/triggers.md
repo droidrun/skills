@@ -32,32 +32,34 @@ never place it in a public page or callback URL.
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
 FIRE_KEY=${FIRE_KEY:-$(new_key)}
 printf 'FIRE_KEY=%q\n' "$FIRE_KEY" >> mobilerun-state.sh
 jq -n --slurpfile payload payload.json '{payload:$payload[0]}' > fire-body.json
 curl --fail-with-body -sS "$BASE/triggers/$TRIGGER_ID/fire" -H @<(auth_header) \
   -H 'Content-Type: application/json' -H "Idempotency-Key: $FIRE_KEY" \
-  --data-binary @fire-body.json > fired.json
+  --data-binary @fire-body.json > fired.json || exit 1
 jq '{invocationId,enqueuedCount,deduplicated,blockedFlowCount}' fired.json
-INVOCATION_ID=$(jq -er '.invocationId' fired.json)
+INVOCATION_ID=$(jq -er '.invocationId | select(type == "string" and length > 0)' fired.json) || exit 1
 printf 'INVOCATION_ID=%q\n' "$INVOCATION_ID" >> mobilerun-state.sh
 printf 'unset FIRE_KEY\n' >> mobilerun-state.sh
 unset FIRE_KEY
-curl --fail-with-body -sS "$BASE/flows/$FLOW_ID" -H @<(auth_header) > fire-health.json
+curl --fail-with-body -sS "$BASE/flows/$FLOW_ID" -H @<(auth_header) > fire-health.json || exit 1
 jq '.data | {enabled,status,blockedAt}' fire-health.json
 if ! jq -e '.enqueuedCount > 0 or .deduplicated == true' fired.json > /dev/null; then
   printf 'No admitted executions; inspect blockedFlowCount and routine health\n'
   exit 0
 fi
 DEADLINE=$((SECONDS + 60))
-until curl --fail-with-body -sS "$BASE/executions?invocationId=$INVOCATION_ID" -H @<(auth_header) > invocation-executions.json \
-  && jq -e '.items | length > 0' invocation-executions.json > /dev/null; do
+while :; do
+  curl --fail-with-body -sS "$BASE/executions?invocationId=$INVOCATION_ID" -H @<(auth_header) > invocation-executions.json || exit 1
+  jq -e '.items | length > 0' invocation-executions.json > /dev/null && break
   [ "$SECONDS" -lt "$DEADLINE" ] || { printf 'No execution visible yet\n' >&2; exit 1; }
   sleep 3
 done
 jq '.items | map({id,status})' invocation-executions.json
-EXECUTION_ID=$(jq -er '.items[0].id' invocation-executions.json)
+EXECUTION_ID=$(jq -er '.items[0].id | select(type == "string" and length > 0)' invocation-executions.json) || exit 1
 printf 'EXECUTION_ID=%q\n' "$EXECUTION_ID" >> mobilerun-state.sh
 )
 ```

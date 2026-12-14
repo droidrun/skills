@@ -14,8 +14,9 @@ separate resources:
 ```bash
 (
 set -euo pipefail
+cd "<absolute scratch path>" || exit 1
 . ./mobilerun-env.sh
-curl --fail-with-body -sS https://api.mobilerun.ai/v1/openapi.json > openapi.json
+curl --fail-with-body -sS https://api.mobilerun.ai/v1/openapi.json > openapi.json || exit 1
 jq '
   def refs: [.. | objects | .["$ref"]? // empty] | unique;
   . as $spec |

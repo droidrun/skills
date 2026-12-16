@@ -24,7 +24,7 @@ Never switch billing automatically. On `PAYMENT_REQUIRED` or `RESOURCE_EXHAUSTED
 
 ## Account and entitlement limits
 
-The user manages account and billing settings in the [Mobilerun Cloud dashboard](https://cloud.mobilerun.ai). Do not buy, rent, start a subscription, change plans, top up, or start checkout on the user's behalf. Use existing entitlements, such as a device, number, or proxy the workspace already has. Check tool availability and respect profile restrictions even if the user approves an action.
+The user manages account and billing settings in the [Mobilerun Cloud dashboard](https://cloud.mobilerun.ai). Follow `onboarding` for workspace connection and switching guidance. Do not buy, rent, start a subscription, change plans, top up, or start checkout on the user's behalf. Use existing entitlements, such as a device, number, or proxy the workspace already has. Check tool availability and respect profile restrictions even if the user approves an action.
 
 On 402, 403, or quota errors, report the returned reason and what the current entitlement allows, if verified. See [Cloud dashboard recovery](references/cloud-dashboard.md). For missing tools, use that guidance instead of retrying blindly or switching to a broader profile.
 

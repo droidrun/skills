@@ -2,10 +2,17 @@
 
 ## Bounded agent task
 
-Check that `run_task` is exposed before preparing a task. For a named app or service, use the native app for this device. Use the browser only when the user asks for a website or you verify that no native app exists for the selected platform. An app missing from the catalog is not proof that no app exists; follow [App installation](device-controls.md#app-installation) if the app is missing. Launch the installed app with `manage_device_apps_start({deviceId, packageName})` if exposed. If the launch tool is missing, let the task open the installed app. Lead the goal with the app and device: “In the TikTok app on this Android phone, create an account. Do not use the browser.”
+Check that `run_task` is exposed before preparing a task. For a named app or service, use the native app for this device. Use the browser only when the user asks for a website or you verify that no native app exists for the selected platform. An app missing from the catalog is not proof that no app exists; follow [App installation](device-controls.md#app-installation) if the app is missing. Let the task open the installed app. Lead the goal with the app and device: “In the TikTok app on this Android phone, create an account. Do not use the browser.”
 
-1. Describe a specific task, app, desired outcome, constraints and stopping point. Include [Payment handoff](#payment-handoff) in every delegated goal, including retries. Stop before actions requiring approval, including entering credentials, data deletion, or messages to third parties. Follow `secure-credentials` for approved `run_task` vault references. Choose bounded settings such as `maxSteps` only if the exposed schema supports them. Keep secrets out of task text and chat. Use monitoring, messaging, cancellation and evidence tools only where exposed. If monitoring is unavailable, report the task ID and last verified status without claiming completion.
-   For specific values, pass `outputSchema` to `run_task` at dispatch where exposed and/or request them in the task goal's final answer; follow `grounded-extraction` for sourcing and verification.
+Write one task per goal, not a series of tiny steps. Include the end goal, context, constraints and done criteria. For example, if the user wants a ride:
+
+- Before: “Open Uber.”
+- After: “In the Uber app, book an UberX from A to B with the work account. Stop before confirming payment and report the fare.”
+
+The calling agent lets the task run, checks status and reviews the result. Step in with `send_task_message`, screenshots or direct device actions only when the task is stuck, asks a question, or fails. Follow the approval, payment and tool restrictions below; direct actions still require the conditions in `mobile-tasks`.
+
+1. Include [Payment handoff](#payment-handoff) in every delegated goal, including retries. Stop before unapproved actions, including entering credentials, data deletion, or messages to third parties. Follow `secure-credentials` for approved `run_task` vault references. Choose bounded settings such as `maxSteps` only if the exposed schema supports them. Keep secrets out of task text and chat. Use monitoring, messaging, cancellation and evidence tools only where exposed. If monitoring is unavailable, report the task ID and last verified status without claiming completion.
+   For specific values, pass `outputSchema` to `run_task` at dispatch where exposed and request them in the task goal's final answer; follow `grounded-extraction` for sourcing and verification.
    For passwords and verification codes the user must supply, instruct the task to pause or ask at the input step. Have the user enter them directly in the viewer, not in chat or `send_task_message`. If the embedded viewer is unavailable, direct them to Cloud [Devices → View stream](https://cloud.mobilerun.ai/devices). Wait for the user to confirm they are done before proceeding.
    For signup contact details before submission or at a pause, follow **Signup and verification** in the `mobilerun` skill.
    For a task requested from a country, follow **Phone or task in a country** in `mobilerun` before submitting.

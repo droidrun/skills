@@ -11,6 +11,18 @@ SKILLS = sorted(path.parent for path in MCP.glob('*/*/SKILL.md'))
 
 
 class PublicMcpSkillsTest(unittest.TestCase):
+    def test_goal_scope_supervision_and_credential_guidance(self):
+        tasks = self.read(MCP_SKILLS / 'mobile-tasks/references/tasks.md')
+        credentials = self.read(MCP_SKILLS / 'secure-credentials/SKILL.md')
+        for phrase in ('one task per goal', 'end goal, context, constraints and done criteria',
+                       'Before:', 'After:', 'UberX', '`outputSchema`',
+                       'stuck, asks a question, or fails'):
+            self.assertIn(phrase, tasks)
+        for phrase in ('never credential values', 'optional `packageName` filter',
+                       'credentials: [{packageName:', 'save one', 'Never ask the user to paste'):
+            self.assertIn(phrase, credentials)
+        self.assertNotIn('If `run_task` exposes `credentials`', credentials)
+
     def test_profile_layout(self):
         profiles = {'agent-only', 'claude', 'cursor', 'full', 'muse', 'no-commerce',
                     'openai', 'openclaw', 'readonly'}

@@ -70,6 +70,35 @@ class PublicMcpSkillsTest(unittest.TestCase):
         self.assertRegex(body, r'(?i)docs or how-to questions[^.]*directly[^.]*without device inventory')
         self.assertRegex(body, r'(?i)only when the request needs a device[^\n]*`list_devices`')
 
+    def test_device_selection_and_workspace_are_explicit(self):
+        body = self.read(MCP_SKILLS / 'onboarding/SKILL.md')
+        for phrase in ('all pages of `list_devices`', 'user-named device',
+                       'exactly one suitable ready device', 'several suitable ready devices',
+                       'ask the user which', 'If connected through the Mobilerun plugin',
+                       'uninstall and reinstall it to switch workspaces',
+                       'do not guess the workspace name'):
+            self.assertIn(phrase, body)
+        self.assertNotIn('Pick the best ready device', body)
+        account = self.read(MCP_SKILLS / 'account-and-billing/SKILL.md')
+        self.assertIn('`onboarding`', account)
+        self.assertNotIn('uninstall and reinstall', account)
+
+    def test_terminal_results_and_precheckout_fares(self):
+        main = self.read(MCP_SKILLS / 'mobile-tasks/SKILL.md')
+        tasks = self.read(MCP_SKILLS / 'mobile-tasks/references/tasks.md')
+        extraction = self.read(MCP_SKILLS / 'grounded-extraction/SKILL.md')
+        for phrase in ('`get_task_summary`', 'requested result, device and task ID',
+                       'without waiting to be asked', '`grounded-extraction`'):
+            self.assertIn(phrase, main)
+        for phrase in ('`outputSchema`', 'final answer', 'pre-checkout fare alone is not payment data',
+                       'payment approval may be pending or card details may be visible alongside the fare',
+                       'card numbers, CVV or saved-payment details', 'actual rule'):
+            self.assertIn(phrase, tasks)
+        self.assertRegex(tasks, r'(?i)card details may be visible alongside the fare, skip summaries and evidence')
+        self.assertRegex(extraction, r'(?i)request[^.]*screenshots?[^.]*only if[^.]*payment handoff[^.]*permits[^.]*capture')
+        self.assertRegex(extraction, r'(?i)fare[^.]*card details[^.]*skip[^.]*evidence')
+        self.assertRegex(tasks, r'(?i)pass `outputSchema`[^.]*at dispatch')
+
     def test_docs_lookup_starts_with_public_docs_without_a_connector(self):
         _, body = self.frontmatter(MCP_SKILLS / 'mobilerun' / 'SKILL.md')
         section = re.search(r'(?ms)^## Look up Mobilerun docs\n(.*?)(?=^## |\Z)', body)

@@ -159,12 +159,14 @@ The `.skill` zip files are built automatically on every push to `master` and att
 │   └── references/
 ├── mobilerun-framework/
 │   ├── SKILL.md
+│   ├── setup-prompt.md
 │   └── references/
 ├── mcp/
 │   ├── shared/                 # shared MCP skills
 │   └── <profile>/              # optional profile-specific skills and overrides
 ├── mobilerun-cloud/
 │   ├── SKILL.md
+│   ├── setup-prompt.md
 │   └── references/
 ├── mobilerun-assistant/
 │   └── SKILL.md

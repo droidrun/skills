@@ -1,6 +1,6 @@
 ---
 name: routines
-description: Use when a user wants to schedule recurring or one-time work, automate a phone job, or inspect, pause or troubleshoot an existing routine.
+description: Use when a user wants to schedule recurring or triggered work with routines, or inspect, pause or troubleshoot an existing routine.
 ---
 
 # Routines

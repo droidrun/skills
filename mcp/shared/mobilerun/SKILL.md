@@ -51,5 +51,5 @@ If the user approved a new phone and its billing, follow `account-and-billing` t
 - [Device tasks](references/tasks.md) to run and monitor an on-device goal.
 - **Files:** `files_list` and `manage_device_files_list` can find account or device files; see the [file docs](https://docs.mobilerun.ai/api-reference/files/upload-file.md) and [Cloud Devices](https://cloud.mobilerun.ai/devices).
 - **Hosted agents:** `assistant_list_sessions`, `assistant_send_message`, and `assistant_get_messages`. User references: [Hosted agents guide](https://docs.mobilerun.ai/skills/assistant-mcp.md) · [Cloud Agents](https://cloud.mobilerun.ai/agents).
-- **Routines:** `manage_flow_validate` and `manage_flow_dry_run` check a flow without executing actions. See the [routine docs](https://docs.mobilerun.ai/routines.md) or [Cloud Routines](https://cloud.mobilerun.ai/routines).
+- **Routines:** `manage_flow_validate` and `manage_flow_dry_run` check a flow without executing actions. See the [routine docs](https://docs.mobilerun.ai/routines.md), [Cloud Routines](https://cloud.mobilerun.ai/routines), or the `routines` skill.
 - **Webhooks:** `webhooks_list` and `webhooks_list_deliveries`; see the [webhook docs](https://docs.mobilerun.ai/webhooks.md) or [Cloud Webhooks](https://cloud.mobilerun.ai/webhooks).

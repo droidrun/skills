@@ -11,6 +11,18 @@ SKILLS = sorted(path.parent for path in MCP.glob('*/*/SKILL.md'))
 
 
 class PublicMcpSkillsTest(unittest.TestCase):
+    def test_routines_skill_uses_cloud_ui(self):
+        fields, body = self.frontmatter(MCP_SKILLS / 'routines/SKILL.md')
+        self.assertEqual(fields['name'], 'routines')
+        self.assertIn('https://cloud.mobilerun.ai/routines', body)
+        self.assertNotIn('create_flow', body)
+        for phrase in ('list_workflow_resources_flow', 'get_workflow_resource_flow', 'Soon'):
+            self.assertIn(phrase, body)
+        self.assertIn('Do not assemble a routine from', body)
+        self.assertIn('App, device and platform event triggers are Soon', body)
+        self.assertRegex(body, r'Pause[^\n]*`manage_flow_update`[^\n]*`enabled: false`')
+        self.assertRegex(body, r'[Rr]esume[^\n]*`manage_flow_activate`')
+
     def test_goal_scope_supervision_and_credential_guidance(self):
         tasks = self.read(MCP_SKILLS / 'mobile-tasks/references/tasks.md')
         credentials = self.read(MCP_SKILLS / 'secure-credentials/SKILL.md')

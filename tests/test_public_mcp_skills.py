@@ -21,7 +21,8 @@ class PublicMcpSkillsTest(unittest.TestCase):
         self.assertIn('Do not assemble a routine from', body)
         self.assertIn('App, device and platform event triggers are Soon', body)
         self.assertRegex(body, r'Pause[^\n]*`manage_flow_update`[^\n]*`enabled: false`')
-        self.assertRegex(body, r'[Rr]esume[^\n]*`manage_flow_activate`')
+        self.assertRegex(body, r'[Rr]esume[^\n]*`enabled: true`')
+        self.assertNotIn('manage_flow_activate', body)
 
     def test_goal_scope_supervision_and_credential_guidance(self):
         tasks = self.read(MCP_SKILLS / 'mobile-tasks/references/tasks.md')

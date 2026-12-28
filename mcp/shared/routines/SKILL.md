@@ -19,6 +19,6 @@ Use host tool discovery first. Use these tools only when exposed by the current 
 
 - List and inspect routines with `list_workflow_resources_flow` and `get_workflow_resource_flow`.
 - List and inspect runs with `list_workflow_resources_execution` and `get_workflow_resource_execution`; use `manage_flow_execution_metrics` for aggregate execution statistics.
-- Pause with `manage_flow_update` and `enabled: false`; resume with `manage_flow_activate`. Do so only when the user asks and the required tool and arguments are exposed. Activation may start paid automation.
+- Pause with `manage_flow_update` and `enabled: false`; resume with the same tool and `enabled: true`. Do so only when the user asks and the required tool and arguments are exposed. Resuming does not run the routine itself, but future triggers may start paid automation.
 
 If a tool is unavailable, direct the user to Cloud Routines. Do not switch profiles, endpoints or credentials to bypass restrictions.

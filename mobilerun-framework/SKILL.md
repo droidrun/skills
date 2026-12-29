@@ -1,19 +1,18 @@
 ---
 name: mobilerun-framework
-description: Use when writing Python against mobilerun, using its CLI, controlling local or cloud devices, recording macros, adding framework features, or migrating droidrun imports.
+description: Use when writing Python against Mobilerun 2.0, using its CLI, controlling local or cloud devices, recording macros, or adding framework features.
 ---
 
 # Mobilerun framework
 
-Mobilerun adds operators, extensions, screen views, recording, macros and a CLI to `mobilerun-core`. Native device lifecycle and actions belong to `mobilerun_core`; LLM execution belongs to the separate `mobilerun-agents` add-on. Python 3.11–3.13: `pip install mobilerun`.
+Mobilerun adds operators, extensions, screen views, recording, macros and a CLI to `mobilerun-core`. Native device lifecycle and actions belong to `mobilerun_core`; LLM execution belongs to the separate `mobilerun-agents` add-on. Use Python 3.11–3.13 with Mobilerun 2.0 and Core 3. Install with `pip install 'mobilerun>=2.0.0rc1,<3'`.
 
 ```python
 import asyncio
-from mobilerun_core import AsyncMobilerun
+from mobilerun_core import LocalDevices
 
 async def main():
-    async with AsyncMobilerun() as run:
-        phone = await run.connect("emulator-5554", backend="local-android-adb")
+    async with await LocalDevices().get("emulator-5554") as phone:
         await phone.start_app("com.android.settings")
         await phone.key("home")
 
@@ -28,8 +27,8 @@ Local Android needs ADB and Portal. Cloud actions and LLM calls can incur charge
 - Use `ScreenProvider` for agent-ready observations; use `ActionRecording` or `ScreenRecording` on the original device. `MacroPlayer` is the single replay engine; `MacroOperator` uses it.
 - API key scope determines cloud access. Number and mailbox creation accept `billing_preference="included"`, `"included_only"`, or `"rent"`; omission uses the server default. `included` can rent. Client billing modes no longer exist.
 - Client validation checks IDs, unknown keys and basic types; API-owned limits and formats are server-validated. Surface the server's 400/422 reason. Core normalizes country case.
-- Pass extensions to operators explicitly; credentials used for typing need `device=phone`. Cloud tasks use cloud vault references, not local secret values.
-- Credential values use core `Secret`. Screen views and recordings are raw by default. Set `mask=True` on `ScreenProvider` or `ScreenRecording` independently to replace password and held credential values in UI tree text, descriptions and hints with `***` and black out those regions in screenshots. Pass credential providers in `extensions=`. Direct core reads are not masked. See [credentials](references/credentials.md) for limitations.
+- Select extensions, individual Core resources and local callables with `tools=`. Hosted tasks accept selected cloud credentials and send only vault references.
+- Credential values use core `Secret`. Screen views and recordings are raw by default. Set `mask=True` on `ScreenProvider` or `ScreenRecording` independently to replace password and held credential values in UI tree text, descriptions and hints with `***` and black out those regions in screenshots. Pass individual in-memory credentials in `resources=`. Direct core reads are not masked. See [credentials](references/credentials.md) for limitations.
 - The framework emits no telemetry by itself. The agent add-on sends `run_started` (including the raw goal and settings), `app_visited`, and `run_finished`. Set `DO_NOT_TRACK=1` to opt out.
 
 ## CLI

@@ -1,20 +1,23 @@
 # Credentials
 
-`DictCredentials`, `EnvCredentials`, `FileCredentials`, and `CloudCredentials` implement `CredentialProvider` from `mobilerun.core.credentials`. Credential field values are core `Secret` objects; do not log or serialize them. Protect local credential files (`chmod 600`). Cloud tasks use `CloudCredentials` vault references, not local providers or secret values.
+Select a single Core credential from a collection and pass it in an operator's `tools=`. Use `DictCredentials`, `EnvCredentials`, or `FileCredentials` from `mobilerun_core.domains` for local inputs. Use `Credentials` from `mobilerun_core` for cloud vault references, looked up by owner UUID. Protect credential files (`chmod 600 credentials.yaml`). Field values are Core `Secret` objects. Keep them out of logs, prompts and serialized data.
 
 ```python
-from mobilerun.core.credentials import FileCredentials
+from mobilerun.core.operator import Operator
+from mobilerun.core.runs import ScreenRecording
+from mobilerun_core.domains import EnvCredentials
 
-# phone is connected and an editable input is focused.
-vault = FileCredentials("credentials.yaml", device=phone)
-try:
-    await vault.type_secret("github", field="password")
-finally:
-    await vault.close()
+async def enter_password(phone):
+    # Set MOBILERUN_SECRET_login and focus an editable field first.
+    credential = await EnvCredentials().get("/login")
+    operator = Operator(tools=[credential])
+    operator.preflight(phone)
+    (operation,) = operator.tools()
+    async with ScreenRecording(phone, resources=operator.resources, mask=True) as rec:
+        await operation.invoke({"id": credential.id, "field": "password"})
+        rec.finish("succeeded")
 ```
 
-`type_secret(name, *, package=None, field=None, unscoped=False)` uses core's protected action; hooks see `***`, not the value. It requires a focused editable field and a device supporting `type_secret` (Android Portal only in core 2.0.0); provider calls report failures as `ToolInvocationError`. Empty credential fields are skipped. Pass `package` or `unscoped=True` to disambiguate. Operators take `extensions=[vault]`; the caller owns the provider and closes it. A recorder passed `extensions=[vault]` automatically records the canonical `vault.type_secret` call with references, not values. Supply the vault bound to the replay device to the player or operator; a missing extension raises `MacroMissingExtension` in preflight before any device action, unless a `run_step` handler is supplied. In that case the playback callable raises it at the step needing the extension.
+The `credential_type_field` tool uses the selected ID and a known field. Core reads the value at dispatch and checks the foreground app and input focus. Use `type_credential(phone, credential, "password")` from `mobilerun_core.domains` for direct use. To find IDs, iterate `collection.list()` asynchronously. Keep the collection alive while using its credential. Hosted tasks accept selected cloud credentials and submit their names grouped by package.
 
-Tool compilation is synchronous. For a cloud vault, `await vault.list()` before compiling tools to populate the cached inventory. Re-list and recompile after vault changes.
-
-Screen views and recordings are raw by default. Set `mask=True` on `ScreenProvider` or `ScreenRecording` independently to replace password and held credential values in UI tree text, descriptions and hints with `***` and black out those regions in screenshots. Pass credential providers in `extensions=`. Cloud vaults expose only values fetched in that provider session. Matching is exact-string only; partial or reformatted values can leak. When masking is enabled, screenshots are withheld if the tree is unavailable or a sensitive region has unusable bounds. The tree and screenshot are separate device reads, so other sensitive content can still appear. Raw tap targets (for example `snapshot.element(i).text`) are not masked. Direct core `observe()` and `screenshot_bytes()` are intentionally unmasked. Never assume a recording is safe to share.
+Views and recordings are raw by default. Set `mask=True` independently on `ScreenProvider` and `ScreenRecording` and pass the same credentials in `resources=`. Masking requires values in memory from `DictCredentials` or `EnvCredentials` and refuses file and cloud credentials before capture. It replaces password fields and exact credential matches in tree text, descriptions and hints with `***` and blacks out corresponding screenshot regions. Partial or transformed values can remain visible. Screenshots are withheld if the tree is unavailable or a sensitive region has unusable bounds. Direct Core reads and raw tap targets can still expose secrets.

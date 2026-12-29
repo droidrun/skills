@@ -1,25 +1,24 @@
 # Operators and macros
 
-Operators accept a device per call: `await operator.do(device, instruction)` or `await operator.expect(device, condition)`. Construct with `extensions=[...]`; the caller owns extensions. `CloudAgentOperator` handles hosted tasks, which may consume credits. Local LLM operators live in the separate add-on. `@function` declares extension tools.
+Operators take a Core device per call. Use `await operator.do(device, instruction)` for a result or `await operator.run(device=device, task=instruction)` to start a local task, then `await task.wait()`. The caller owns the device and selected resources. Declare extension methods with `@tool` and pass extensions, individual resource handles and callables in `tools=`.
 
-`CloudAgentOperator(client=None)` runs hosted tasks; a supplied client is borrowed, otherwise the operator creates and closes its own. `do` and `expect` accept optional `llm_model`, `vision`, `reasoning` and `execution_timeout` arguments. These are sent only when set, leaving API defaults in effect otherwise. Hosted execution may incur charges.
+Install the separate `mobilerun-agents` add-on for local LLM execution. Import `MobilerunAgent` from `mobilerun_agents` and construct it with `MobilerunAgent(tools=[phone.tap])` to select the bound tap action or omit `tools` for default actions. Run `mobilerun agent run "Read the battery level" DEVICE --setup NAME` with a configured setup. Use `--operator NAME` to select an installed operator. Local agent runs may send screen data to a model and incur provider charges.
 
-Run a hosted task with `mobilerun task run open settings --device DEVICE_ID` (instruction as plain words); options include `--model`, `--vision/--no-vision`, `--reasoning/--no-reasoning`, `--timeout`, `--yes`, and `--json`. Use `mobilerun task list` to list tasks. This may incur charges; the run command exits with status 1 when the task fails.
+`CloudAgentOperator` from `mobilerun.core.operator` runs hosted tasks and borrows any supplied client. `do` and `expect` accept optional `llm_model`, `vision`, `reasoning` and `execution_timeout`. Run hosted tasks with `mobilerun task run open settings --device DEVICE_ID`. Options include `--model`, `--vision/--no-vision`, `--reasoning/--no-reasoning`, `--timeout`, `--yes` and `--json`. Use `mobilerun task list` to list tasks. Hosted runs may consume credits.
 
-`ActionRecording(phone, runs_dir=..., extensions=[vault])` records action hooks without owning or wrapping the device; `ScreenRecording` accepts the same arguments and adds raw before/after evidence by default. Set `mask=True` to replace password and held credential values in UI tree text, descriptions and hints with `***` and black out those regions in screenshots; see [limitations](credentials.md). Drive one recorded phone from one task at a time; hooks must not invoke device actions. `rec.finish("succeeded")` finalizes the run. Authorized `@function` calls on passed extensions are automatically recorded as one `extension_call` row, folding in nested calls and actions. Rows use schema 3; re-record older runs.
-
-Direct `type_secret` action rows are not replayable. Pass the vault to the recorder and call it normally:
+`ActionRecording` records action hooks without owning or wrapping the device. `ScreenRecording` adds before/after evidence and supports `resources=operator.resources, mask=True` with in-memory credentials. Keep device actions out of hooks. Recorders cover authorized extension calls by default. Use `extensions=` to restrict extension recording. Rows use schema 3.
 
 ```python
 from pathlib import Path
 from mobilerun.core.runs import ActionRecording
+from mobilerun.macro import MacroOperator, build_macro
 
-# vault is bound to phone; the editable field is focused.
-async with ActionRecording(phone, runs_dir=Path("runs"), extensions=[vault]) as rec:
-    await vault.type_secret("login")
-    rec.finish("succeeded")
+async def record_settings(phone):
+    async with ActionRecording(phone, runs_dir=Path("runs")) as rec:
+        await phone.start_app("com.android.settings")
+        rec.finish("succeeded")
+    path = build_macro(rec.run_dir / "steps.jsonl", "open-settings")
+    return MacroOperator(path)
 ```
 
-Tool arguments are recorded. Accept vault references or `Secret`, never raw passwords. A `Secret` argument cannot be serialized, so its value is not written and the call is omitted when building the macro.
-
-`build_macro(Path("/path/to/run/steps.jsonl"), "open-settings")` creates a versioned macro from successful replayable rows. `await MacroOperator(extensions=[vault]).do(phone, str(path))` replays it; alternatively use `MacroPlayer(phone, extensions=[vault])`. `MacroPlayer` is the single replay engine, including operator and agent handoff paths. It validates the whole file before acting, checks present guards, and uses recorded coordinates. Reset to the recorded initial screen. Supply matching extensions bound to the replay device; missing extensions raise `MacroMissingExtension` in preflight before any device action. With a `run_step` handler, the playback callable raises it when the step needs the extension. Literal typed text is stored as supplied. Review recordings and omissions before sharing or replaying; paid SMS needs approval.
+Replay with `await operator.do(phone, "Open Settings")` after restoring the recorded initial screen. Supply the matching extensions and credentials in `MacroOperator(path, tools=[...])` or use `MacroPlayer(phone, extensions=..., resources=...)` for direct replay. `MacroPlayer` validates the file before acting, checks recorded guards and uses recorded coordinates. `mobilerun macro replay --on-mismatch agent NAME DEVICE` enables agent recovery with the add-on. Use `--mask` or `--mask-recording` for the corresponding outputs. Tool arguments and literal typed text can be recorded. Use credential references for replayable protected input and review recorded data before sharing.

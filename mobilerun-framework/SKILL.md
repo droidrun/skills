@@ -5,7 +5,7 @@ description: Use when writing Python against Mobilerun 2.0, using its CLI, contr
 
 # Mobilerun framework
 
-Mobilerun adds operators, extensions, screen views, recording, macros and a CLI to `mobilerun-core`. Native device lifecycle and actions belong to `mobilerun_core`; LLM execution belongs to the separate `mobilerun-agents` add-on. Use Python 3.11–3.13 with Mobilerun 2.0 and Core 3. Install with `pip install 'mobilerun>=2.0.0rc1,<3'`.
+Mobilerun adds operators, extensions, screen views, recording, macros and a CLI to `mobilerun-core`. Native device lifecycle and actions belong to `mobilerun_core`; LLM execution belongs to the separate `mobilerun-agents` add-on. Use Python 3.11–3.13 with Mobilerun 2.0 and Core 3. Install with `pip install 'mobilerun>=2,<3'`.
 
 ```python
 import asyncio

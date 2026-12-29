@@ -2,7 +2,7 @@
 
 You are setting up Mobilerun, a Python framework for controlling mobile devices. Use Mobilerun 2.0 and Core 3 in the user's Python 3.11–3.13 project environment.
 
-1. Install the framework with `pip install 'mobilerun>=2.0.0rc1,<3'`, then sign in with `mobilerun account login`. Follow the login instructions without exposing tokens or asking for secrets in chat.
+1. Install the framework with `pip install 'mobilerun>=2,<3'`, then sign in with `mobilerun account login`. Follow the login instructions without exposing tokens or asking for secrets in chat.
 2. Install the MCP server and skills for your coding agent. For example, for Codex run `mobilerun mcp install --agent codex` and `mobilerun skills install --all --agent codex`. For Claude Code use `claude-code`; for Cursor use `cursor`. If you don't know the agent, run `mobilerun mcp install` and `mobilerun skills install --all` interactively. Follow any printed MCP sign-in instructions.
 3. Read the installed `mobilerun-framework` skill and its Python API and CLI references before writing code.
 4. Run `mobilerun device list` to find an existing ready cloud phone. If several are suitable, ask the user which one to use; if none is ready, stop and ask how to proceed. Do not create or resume a phone without explicit approval.

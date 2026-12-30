@@ -29,7 +29,7 @@ Local Android needs ADB and Portal. Cloud actions and LLM calls can incur charge
 - Client validation checks IDs, unknown keys and basic types; API-owned limits and formats are server-validated. Surface the server's 400/422 reason. Core normalizes country case.
 - Select extensions, individual Core resources and local callables with `tools=`. Hosted tasks accept selected cloud credentials and send only vault references.
 - Credential values use core `Secret`. Screen views and recordings are raw by default. Set `mask=True` on `ScreenProvider` or `ScreenRecording` independently to replace password and held credential values in UI tree text, descriptions and hints with `***` and black out those regions in screenshots. Pass individual in-memory credentials in `resources=`. Direct core reads are not masked. See [credentials](references/credentials.md) for limitations.
-- After a successful device command the CLI sends `cli_device_connected` with platform and backend, at most once per day. The agent add-on sends `run_started`, `app_visited`, `run_finished` and `run_setup_failed`, without task text since 0.2.4. Older add-ons send the task text. Set `DO_NOT_TRACK=1` to opt out.
+- After a successful device command the CLI sends `cli_device_connected` with platform and backend, at most once per day. The agent add-on sends `run_started` (including the task text and settings), `app_visited`, `run_finished` and `run_setup_failed`. Set `DO_NOT_TRACK=1` to opt out.
 
 ## CLI
 
